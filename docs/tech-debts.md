@@ -13,6 +13,8 @@
 - [ ] **Find an existing page with room for a tuple.** Add a file-manager mechanism to locate a page where the tuple will fit. Inserts currently try the active data page before extending the file. This mechanism would let them reuse space in older pages. [File manager](design/storage/file-manager.md)
 - [ ] **Refactor field and tuple serialization.** Define byte order for both encoding and decoding so the format works across little-endian and big-endian systems. [Fields and tuples](design/records/fields-and-tuples.md)
 - [ ] **Audit memory ownership.**
+- [ ] **Support addition data types.** Add support for: array, boolean
 - [ ] **Evaluate direct I/O.** Investigate bypassing the kernel's page cache to avoid caching the same pages in both the OS and the buffer pool. Measure the performance impact and account for platform support and I/O alignment requirements. [Buffer manager](design/buffer/buffer-manager.md)
 - [ ] **Efficient space utilization.** How to save space by not persisting file name for each node?
-- [ ] **Handling concurrency**
+- [ ] **Handling concurrency.**
+- [ ] **Support nested JSON.** Currently, only flat JSON is supported. Nested jSON should be handled, both for storage and query.
