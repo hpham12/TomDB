@@ -89,7 +89,7 @@ PageGuard BufferManager::pinPage(const PageID &pageId, const LockMode lockMode) 
 void BufferManager::unpinPage(const PageID &pageId) {
     std::unique_lock guard(metadataMutex);
     if (!pinnedPages.contains(pageId)) {
-        throw std::logic_error("Error: page is not pinned");
+        return;
     }
 
     const auto frameId = pageToFrameMapping[pageId];

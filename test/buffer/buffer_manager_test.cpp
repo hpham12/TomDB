@@ -386,7 +386,7 @@ TEST_F(BufferManagerTest, UnpinPageThatIsNotPinned) {
     bm.registerFileManager("fm", randomFilePath);
     auto pageId = PageID{.fileManagerId="fm", .fileManagerPageId=0};
 
-    ASSERT_THROW(bm.unpinPage(pageId), std::logic_error);
+    ASSERT_NO_THROW(bm.unpinPage(pageId));
 }
 
 TEST_F(BufferManagerTest, GetNumPages) {

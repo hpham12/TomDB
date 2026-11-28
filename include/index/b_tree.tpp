@@ -18,28 +18,28 @@ BTree<K>::BTree(std::filesystem::path indexFilePath, std::string indexFileId,
     bufferManager->registerFileManager(indexFileId, indexFilePath);
     bufferManager->registerFileManager(dataFileId, dataFilePath);
 
-    // Index file exists
     auto numPages = bufferManager->getNumPages(indexFileId);
 
+    // Index exists
     if (numPages > 0) {
-        auto page = bufferManager->pinPage(PageID{indexFileId, numPages - 1}, EXCLUSIVE);
+        auto page = bufferManager->pinPage(PageID{indexFileId, numPages - 1}, SHARED);
 
         std::unique_ptr<Node> currentNode;
         while (true) {
             std::span<const char> bytes(page->pageData.get(), PAGE_SIZE);
             if (NodeSerializer<K>::isLeaf(bytes)) {
                 auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
-                currentNode = std::make_unique<LeafNode<K>>(leafNode);
+                currentNode = std::make_unique<LeafNode<K> >(leafNode);
             } else {
                 auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
-                currentNode = std::make_unique<InnerNode<K>>(innerNode);
+                currentNode = std::make_unique<InnerNode<K> >(innerNode);
             }
 
             if (currentNode->getParentId() == INVALID_PAGE_ID) {
                 break;
             }
             auto parentId = currentNode->getParentId();
-            page = bufferManager->pinPage(parentId, EXCLUSIVE);
+            page = bufferManager->pinPage(parentId, SHARED);
         }
 
         rootId = currentNode->getId();
@@ -85,23 +85,24 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
     }
 
     auto currentNodeId = rootId;
-    std::shared_ptr<Node> currentNode;
-    auto rootPage = bufferManager->pinPage(currentNodeId, SHARED);
-    std::span<const char> bytes(rootPage->pageData.get(), PAGE_SIZE);
+    std::shared_ptr<Node> currentNode; {
+        auto rootPage = bufferManager->pinPage(currentNodeId, SHARED);
+        std::span<const char> bytes(rootPage->pageData.get(), PAGE_SIZE);
 
-    auto isLeaf = NodeSerializer<K>::isLeaf(bytes);
+        auto isLeaf = NodeSerializer<K>::isLeaf(bytes);
 
-    if (isLeaf) {
-        auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
-        currentNode = std::make_unique<LeafNode<K>>(leafNode);
-    } else {
-        auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
-        currentNode = std::make_unique<InnerNode<K>>(innerNode);
+        if (isLeaf) {
+            auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
+            currentNode = std::make_shared<LeafNode<K> >(leafNode);
+        } else {
+            auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
+            currentNode = std::make_shared<InnerNode<K> >(innerNode);
+        }
     }
 
     std::shared_ptr<Node> parentNode = nullptr;
     while (!currentNode->isLeaf()) {
-        std::shared_ptr<InnerNode<K>> castedNode = static_pointer_cast<InnerNode<K>>(currentNode);
+        std::shared_ptr<InnerNode<K> > castedNode = static_pointer_cast<InnerNode<K> >(currentNode);
         int keyIndex = castedNode->getKeyIndex(key);
 
         // load child and preemptively split it
@@ -112,18 +113,18 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
         std::shared_ptr<Node> childNode;
         if (isChildLeaf) {
             auto leaf = NodeSerializer<K>::deserializeLeaf(childBytes);
-            childNode = std::make_unique<LeafNode<K>>(leaf);
+            childNode = std::make_unique<LeafNode<K> >(leaf);
             if (childNode->isFull()) {
                 bufferManager->unpinPage(childId);
-                splitLeafNode(static_cast<LeafNode<K>*>(childNode.get()), castedNode.get());
+                splitLeafNode(static_cast<LeafNode<K> *>(childNode.get()), castedNode.get());
                 bufferManager->pinPage(childId, EXCLUSIVE);
             }
         } else {
             auto inner = NodeSerializer<K>::deserializeInner(childBytes);
-            childNode = std::make_unique<InnerNode<K>>(inner);
+            childNode = std::make_unique<InnerNode<K> >(inner);
             if (childNode->isFull()) {
                 bufferManager->unpinPage(childId);
-                splitInnerNode(static_cast<InnerNode<K>*>(childNode.get()), castedNode.get());
+                splitInnerNode(static_cast<InnerNode<K> *>(childNode.get()), castedNode.get());
                 bufferManager->pinPage(childId, EXCLUSIVE);
             }
         }
@@ -137,10 +138,10 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
             isChildLeaf = NodeSerializer<K>::isLeaf(childBytes);
             if (isChildLeaf) {
                 auto leaf = NodeSerializer<K>::deserializeLeaf(childBytes);
-                childNode = std::make_unique<LeafNode<K>>(leaf);
+                childNode = std::make_unique<LeafNode<K> >(leaf);
             } else {
                 auto inner = NodeSerializer<K>::deserializeInner(childBytes);
-                childNode = std::make_unique<InnerNode<K>>(inner);
+                childNode = std::make_unique<InnerNode<K> >(inner);
             }
         }
 
@@ -150,21 +151,21 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
 
     // Since current node might have been split, we need to determine whether they key should go to
     // currentNode, or its right sibling
-    std::shared_ptr<LeafNode<K>> targetNode;
+    std::shared_ptr<LeafNode<K> > targetNode;
     if (parentNode != nullptr) {
-        int keyIndex = static_pointer_cast<InnerNode<K>>(parentNode)->getKeyIndex(key);
-        auto childId = static_pointer_cast<InnerNode<K>>(parentNode)->children[keyIndex];
+        int keyIndex = static_pointer_cast<InnerNode<K> >(parentNode)->getKeyIndex(key);
+        auto childId = static_pointer_cast<InnerNode<K> >(parentNode)->children[keyIndex];
 
         if (childId != currentNode->id) {
             auto childPage = bufferManager->pinPage(childId, EXCLUSIVE);
             std::span<const char> childBytes(childPage->pageData.get(), PAGE_SIZE);
             auto leaf = NodeSerializer<K>::deserializeLeaf(childBytes);
-            targetNode = std::make_shared<LeafNode<K>>(leaf);
+            targetNode = std::make_shared<LeafNode<K> >(leaf);
         } else {
-            targetNode = static_pointer_cast<LeafNode<K>>(currentNode);
+            targetNode = static_pointer_cast<LeafNode<K> >(currentNode);
         }
     } else {
-        targetNode = static_pointer_cast<LeafNode<K>>(currentNode);
+        targetNode = static_pointer_cast<LeafNode<K> >(currentNode);
     }
 
 
@@ -175,13 +176,14 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
         dataPageId = bufferManager->getActivePageId(dataFileId);
     }
 
-    auto dataPage = bufferManager->pinPage(dataPageId, SHARED);
+
+    auto dataPage = bufferManager->pinPage(dataPageId, EXCLUSIVE);
 
     size_t slotIndx = dataPage->addTuple(value->clone(), nullptr);
     if (slotIndx == INVALID_VALUE) {
         bufferManager->extend(dataFileId);
         dataPageId = bufferManager->getAvailablePageId(dataFileId);
-        dataPage = bufferManager->pinPage(dataPageId, SHARED);
+        dataPage = bufferManager->pinPage(dataPageId, EXCLUSIVE);
         slotIndx = dataPage->addTuple(value->clone(), nullptr);
     }
     if (slotIndx == INVALID_VALUE) {
@@ -190,7 +192,8 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
     if (!targetNode->add(key, Record{.pageId = dataPageId, .slotIndex = slotIndx})) {
         return false;
     }
-    auto currentIndexPage = bufferManager->pinPage(targetNode->id, SHARED);
+
+    auto currentIndexPage = bufferManager->pinPage(targetNode->id, EXCLUSIVE);
     memcpy(currentIndexPage->pageData.get(), NodeSerializer<K>::serialize(*targetNode).data(), PAGE_SIZE);
     bufferManager->flushPage(targetNode->id);
     bufferManager->flushPage(dataPageId);
@@ -216,14 +219,14 @@ std::unique_ptr<Tuple> BTree<K>::get(K key) {
 
         if (isLeaf) {
             auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
-            currentNode = std::make_unique<LeafNode<K>>(leafNode);
+            currentNode = std::make_unique<LeafNode<K> >(leafNode);
             break;
         }
 
         auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
-        currentNode = std::make_unique<InnerNode<K>>(innerNode);
+        currentNode = std::make_unique<InnerNode<K> >(innerNode);
 
-        std::shared_ptr<InnerNode<K>> castedNode = static_pointer_cast<InnerNode<K>>(currentNode);
+        std::shared_ptr<InnerNode<K> > castedNode = static_pointer_cast<InnerNode<K> >(currentNode);
         int keyIndex = castedNode->getKeyIndex(key);
 
         PageID childId = castedNode->children[keyIndex];
@@ -232,7 +235,7 @@ std::unique_ptr<Tuple> BTree<K>::get(K key) {
     }
 
     // current node is leaf
-    std::shared_ptr<LeafNode<K>> leafNode = static_pointer_cast<LeafNode<K>>(currentNode);
+    std::shared_ptr<LeafNode<K> > leafNode = static_pointer_cast<LeafNode<K> >(currentNode);
 
     auto record = leafNode->getRecord(key);
 
