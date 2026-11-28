@@ -43,12 +43,7 @@ PageGuard &PageGuard::operator=(PageGuard&& pageGuard) noexcept {
             if (this->isDirty) {
                 this->bufferFrame->markDirty();
             }
-            try {
-                this->bufferManager->unpinPage(this->getPageId());
-            } catch (std::logic_error &e) {
-                // TODO: replace with proper logging in next phase
-                std::cerr << e.what() << '\n';
-            }
+            this->bufferManager->unpinPage(this->getPageId());
         }
 
         this->bufferFrame = pageGuard.bufferFrame;

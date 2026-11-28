@@ -31,7 +31,7 @@ void FrameLockTable::lockShare(const FrameID frameId, const uint64_t timeoutMill
 void FrameLockTable::lockExclusive(const FrameID frameId, const uint64_t timeoutMillis) const {
     validateFrameId(frameId);
 
-    auto &ownership = ownerShipInfo[frameId];
+    const auto &ownership = ownerShipInfo[frameId];
 
     std::unique_lock lock(ownership->mutex);
 
