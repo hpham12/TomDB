@@ -85,7 +85,9 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
     }
 
     auto currentNodeId = rootId;
-    std::shared_ptr<Node> currentNode; {
+    std::shared_ptr<Node> currentNode;
+
+    {
         auto rootPage = bufferManager->pinPage(currentNodeId, SHARED);
         std::span<const char> bytes(rootPage->pageData.get(), PAGE_SIZE);
 
