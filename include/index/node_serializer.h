@@ -93,13 +93,7 @@ private:
         }
 
         K key() {
-            const auto value = static_cast<UnsignedKey>(integer(sizeof(K)));
-            if constexpr (std::is_signed_v<K>) {
-                if (value > static_cast<UnsignedKey>(std::numeric_limits<K>::max())) {
-                    return static_cast<K>(-1 - static_cast<K>(static_cast<UnsignedKey>(~value)));
-                }
-            }
-            return static_cast<K>(value);
+            return static_cast<K>(integer(sizeof(K)));
         }
     };
 
