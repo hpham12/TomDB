@@ -124,6 +124,14 @@ bool LeafNode<K>::add(K key, Record record) {
 }
 
 template<class K>
+bool LeafNode<K>::update(K key, Record newRecord) {
+    // TODO: Call getKeyIndex, then do the update in place and return true
+    // If key not found, return false
+
+    return true;
+}
+
+template<class K>
 Record LeafNode<K>::getRecord(K key) const {
     // search for key
     int low = 0;

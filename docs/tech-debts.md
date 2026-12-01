@@ -3,12 +3,13 @@
 ## High priority
 
 - [x] **Fix B-tree page pinning.** Review the pinning logic so writes honor exclusive access. [B-tree implementation](../include/index/b_tree.tpp)
-- [ ] **Audit generated code.** Review and clean up the node serializer, node deserializer, and JSON parser. [Node codec](../include/index/node_serializer.h) · [JSON parser](../src/query/insert_json.cpp)
-- [ ] **Support Automatic Key Generation**. Maintains a `nextKey` value and assign it to the tuple's id instead of relying on user input
-- [ ] **Add B-tree range queries.** Implement lookups over a range of keys. [B-tree implementation](../include/index/b_tree.tpp)
+- [x] **Audit generated code.** Review and clean up the node serializer, node deserializer, and JSON parser. [Node codec](../include/index/node_serializer.h) · [JSON parser](../src/query/insert_json.cpp)
 - [ ] **Add B-tree updates.** Implement updates to existing records through the index. [B-tree implementation](../include/index/b_tree.tpp)
 - [ ] **Add B-tree deletion.** Implement deletion of individual records through the index. [B-tree implementation](../include/index/b_tree.tpp)
-- [ ] **Support look up by specific field**
+- [ ] **Add B-tree range queries.** Implement lookups over a range of keys. [B-tree implementation](../include/index/b_tree.tpp)
+- [ ] **Support look up by specific field(s)**. This covers UPDATE, DELETE, and SELECT.
+- [ ] **Implement update/delete/range query**
+- [ ] **Support Automatic Key Generation**. Maintains a `nextKey` value and assign it to the tuple's id instead of relying on user input
 - [ ] **Support index creation**. Allow create index for non-id field, and choose the index based on query.
 - [ ] **Find an existing page with room for a tuple.** Add a file-manager mechanism to locate a page where the tuple will fit. Inserts currently try the active data page before extending the file. This mechanism would let them reuse space in older pages. [File manager](design/storage/file-manager.md)
 - [ ] **Refactor field and tuple serialization.** Define byte order for both encoding and decoding so the format works across little-endian and big-endian systems. [Fields and tuples](design/records/fields-and-tuples.md)

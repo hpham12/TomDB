@@ -252,7 +252,72 @@ std::unique_ptr<Tuple> BTree<K>::get(K key) {
 
 template<typename K>
 bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
-    return false;
+    // TODO: Put shared logic in a separate helper method
+    auto currentNodeId = rootId;
+    std::shared_ptr<Node> currentNode;
+
+    while (true) {
+        auto page = bufferManager->pinPage(currentNodeId, SHARED);
+        std::span<const char> bytes(page->pageData.get(), PAGE_SIZE);
+
+        auto isLeaf = NodeSerializer<K>::isLeaf(bytes);
+
+        if (isLeaf) {
+            auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
+            currentNode = std::make_unique<LeafNode<K> >(leafNode);
+            break;
+        }
+
+        auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
+        currentNode = std::make_unique<InnerNode<K> >(innerNode);
+
+        std::shared_ptr<InnerNode<K> > castedNode = static_pointer_cast<InnerNode<K> >(currentNode);
+        int keyIndex = castedNode->getKeyIndex(key);
+
+        PageID childId = castedNode->children[keyIndex];
+
+        currentNodeId = childId;
+    }
+
+    // current node is leaf
+    std::shared_ptr<LeafNode<K> > leafNode = static_pointer_cast<LeafNode<K> >(currentNode);
+
+    auto record = leafNode->getRecord(key);
+
+    if (record == INVALID_RECORD) {
+        std::cerr << "key not found" << std::endl;
+        return false;
+    }
+
+    auto page = bufferManager->pinPage(record.pageId, SHARED);
+    page->deleteTuple(record.slotIndex);
+
+    // TODO: Do not pass in reason
+    size_t newSlotIndx = page->addTuple(newValue->clone(), nullptr);
+    auto originalPageId = record.pageId;
+    auto newPageId = originalPageId;
+    if (newSlotIndx == INVALID_VALUE) {
+        bufferManager->extend(dataFileId);
+        newPageId = bufferManager->getAvailablePageId(dataFileId);
+        page = bufferManager->pinPage(newPageId, EXCLUSIVE);
+        newSlotIndx = page->addTuple(newValue->clone(), nullptr);
+    }
+
+    if (newSlotIndx == INVALID_VALUE) {
+        return false;
+    }
+    if (!leafNode->update(key, Record{.pageId = newPageId, .slotIndex = newSlotIndx})) {
+        return false;
+    }
+
+    auto currentIndexPage = bufferManager->pinPage(leafNode->id, EXCLUSIVE);
+    memcpy(currentIndexPage->pageData.get(), NodeSerializer<K>::serialize(*leafNode).data(), PAGE_SIZE);
+    bufferManager->flushPage(leafNode->id);
+    bufferManager->flushPage(newPageId);
+    if (newPageId != originalPageId) {
+        bufferManager->flushPage(originalPageId);
+    }
+    return true;
 }
 
 template<typename K>
