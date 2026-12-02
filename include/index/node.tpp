@@ -88,6 +88,29 @@ int LeafNode<K>::getKeyIndex(K key) const {
 }
 
 template<class K>
+int LeafNode<K>::findKey(K key) const {
+    int low = 0;
+    int high = count - 1;
+
+    while (low <= high) {
+        int mid = (low + high) / 2;
+        K midKey = keys[mid];
+
+        if (midKey == key) {
+            return mid;
+        }
+
+        if (midKey < key) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+
+    return -1;
+}
+
+template<class K>
 bool LeafNode<K>::add(K key, Record record) {
     if (count == kCapacity) {
         std::cerr << "Cannot add addition entry because leaf node is full" << '\n';
@@ -125,8 +148,14 @@ bool LeafNode<K>::add(K key, Record record) {
 
 template<class K>
 bool LeafNode<K>::update(K key, Record newRecord) {
-    // TODO: Call getKeyIndex, then do the update in place and return true
-    // If key not found, return false
+    int keyIndex = findKey(key);
+
+    if (keyIndex == -1) {
+        return false;
+    }
+
+    int recordIndex = keyIndex;
+    records[recordIndex] = newRecord;
 
     return true;
 }

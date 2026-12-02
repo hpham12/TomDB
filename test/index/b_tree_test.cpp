@@ -607,9 +607,7 @@ TEST(BTreeTest, InsertRandomOrder) {
     constexpr uint32_t seed = 6422;
     std::mt19937 random(seed);
     std::shuffle(keys.begin(), keys.end(), random);
-    SCOPED_TRACE(seed);
     for (int key : keys) {
-        SCOPED_TRACE(key);
         auto tuple = std::make_unique<Tuple>();
         tuple->addField(std::make_unique<Field>(key, "value"));
         tuple->addField(std::make_unique<Field>("Hello World", "value"));
@@ -632,7 +630,6 @@ TEST(BTreeTest, InsertRandomOrder) {
     std::set<size_t> reachedLeaves;
     PageID firstLeafId = INVALID_PAGE_ID;
     for (int key = 0; key < tupleCount; ++key) {
-        SCOPED_TRACE(key);
         auto nodeId = tree.getRootId();
         auto parentId = INVALID_PAGE_ID;
         // Each descent must decrease the level, bounding traversal even if a
@@ -717,7 +714,6 @@ TEST(BTreeTest, MaximumLengthFileManagerIdsPersistAcrossRootSplit) {
         BTree<int> tree(indexPath, indexId, dataPath, dataId);
         const auto originalRoot = tree.getRootId();
         for (int key = 0; key < count; ++key) {
-            SCOPED_TRACE(key);
             auto tuple = std::make_unique<Tuple>();
             tuple->addField(std::make_unique<Field>(key, "value"));
             ASSERT_TRUE(tree.insert(key, std::move(tuple)));
@@ -730,7 +726,6 @@ TEST(BTreeTest, MaximumLengthFileManagerIdsPersistAcrossRootSplit) {
     BTree<int> reopened(indexPath, indexId, dataPath, dataId);
     ASSERT_EQ(reopened.getRootId(), rootId);
     for (int key = 0; key < count; ++key) {
-        SCOPED_TRACE(key);
         auto actual = reopened.get(key);
         ASSERT_NE(actual, nullptr);
         Tuple expected;
@@ -747,3 +742,98 @@ TEST(BTreeTest, MaximumLengthFileManagerIdsPersistAcrossRootSplit) {
     expected.addField(std::make_unique<Field>(count, "value"));
     EXPECT_EQ(actual->serialize(), expected.serialize());
 }
+
+TEST(BTreeTest, Update) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(1, "value"));
+        tuple->addField(std::make_unique<Field>((float) 123.123, "value"));
+        tuple->addField(std::make_unique<Field>("Hello World", "value"));
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    for (int key = 0; key < 10000; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    std::unique_ptr<Tuple> newTuple = std::make_unique<Tuple>();
+
+    newTuple->addField(std::make_unique<Field>(500, "newField"));
+    EXPECT_TRUE(btree.update(500, std::move(newTuple)));
+
+    auto resultTuple = btree.get(500);
+    EXPECT_NE(resultTuple, nullptr);
+    EXPECT_EQ(resultTuple->getFieldCount(), 1);
+    auto field1 = resultTuple->getField(0);
+    EXPECT_EQ(field1->name, "newField");
+    EXPECT_EQ(field1->type, FieldType::INTEGER);
+    EXPECT_EQ(field1->size, sizeof(int));
+    EXPECT_EQ(*reinterpret_cast<int*>(field1->value.get()), 500);
+}
+
+TEST(BTreeTest, UpdateWithLargerTuple) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(1, "value"));
+        return tuple;
+    };
+
+    for (int key = 0; key < 10000; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    std::unique_ptr<Tuple> newTuple = std::make_unique<Tuple>();
+
+    newTuple->addField(std::make_unique<Field>(1, "f0"));
+    newTuple->addField(std::make_unique<Field>(500, "f1"));
+    newTuple->addField(std::make_unique<Field>((float) 123.123, "f2"));
+    newTuple->addField(std::make_unique<Field>("Hello World", "f3"));
+    newTuple->addField(std::make_unique<Field>("Test", "f4"));
+    EXPECT_TRUE(btree.update(500, std::move(newTuple)));
+
+    auto resultTuple = btree.get(500);
+    EXPECT_NE(resultTuple, nullptr);
+    EXPECT_EQ(resultTuple->getFieldCount(), 5);
+
+    auto field0 = resultTuple->getField(0);
+    EXPECT_EQ(field0->name, "f0");
+    EXPECT_EQ(field0->type, FieldType::INTEGER);
+    EXPECT_EQ(field0->size, sizeof(int));
+    EXPECT_EQ(*reinterpret_cast<int*>(field0->value.get()), 1);
+
+    auto field1 = resultTuple->getField(1);
+    EXPECT_EQ(field1->name, "f1");
+    EXPECT_EQ(field1->type, FieldType::INTEGER);
+    EXPECT_EQ(field1->size, sizeof(int));
+    EXPECT_EQ(*reinterpret_cast<int*>(field1->value.get()), 500);
+
+    auto field2 = resultTuple->getField(2);
+    EXPECT_EQ(field2->name, "f2");
+    EXPECT_EQ(field2->type, FieldType::FLOAT);
+    EXPECT_EQ(field2->size, sizeof(float));
+    EXPECT_FLOAT_EQ(*reinterpret_cast<float*>(field2->value.get()), 123.123);
+
+    auto field3 = resultTuple->getField(3);
+    EXPECT_EQ(field3->name, "f3");
+    EXPECT_EQ(field3->type, FieldType::STRING);
+    EXPECT_EQ(field3->size, 11);
+    EXPECT_STREQ(field3->value.get(), "Hello World");
+
+    auto field4 = resultTuple->getField(4);
+    EXPECT_EQ(field4->name, "f4");
+    EXPECT_EQ(field4->type, FieldType::STRING);
+    EXPECT_EQ(field4->size, 4);
+    EXPECT_STREQ(field4->value.get(), "Test");
+}
+
