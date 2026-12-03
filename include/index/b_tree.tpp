@@ -210,34 +210,7 @@ bool BTree<K>::remove(K key) {
 
 template<typename K>
 std::unique_ptr<Tuple> BTree<K>::get(K key) {
-    auto currentNodeId = rootId;
-    std::shared_ptr<Node> currentNode;
-
-    while (true) {
-        auto page = bufferManager->pinPage(currentNodeId, SHARED);
-        std::span<const char> bytes(page->pageData.get(), PAGE_SIZE);
-
-        auto isLeaf = NodeSerializer<K>::isLeaf(bytes);
-
-        if (isLeaf) {
-            auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
-            currentNode = std::make_unique<LeafNode<K> >(leafNode);
-            break;
-        }
-
-        auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
-        currentNode = std::make_unique<InnerNode<K> >(innerNode);
-
-        std::shared_ptr<InnerNode<K> > castedNode = static_pointer_cast<InnerNode<K> >(currentNode);
-        int keyIndex = castedNode->getKeyIndex(key);
-
-        PageID childId = castedNode->children[keyIndex];
-
-        currentNodeId = childId;
-    }
-
-    // current node is leaf
-    std::shared_ptr<LeafNode<K> > leafNode = static_pointer_cast<LeafNode<K> >(currentNode);
+    auto leafNode = findLeafNode(key);
 
     auto record = leafNode->getRecord(key);
 
@@ -252,35 +225,7 @@ std::unique_ptr<Tuple> BTree<K>::get(K key) {
 
 template<typename K>
 bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
-    // TODO: Put shared logic in a separate helper method
-    auto currentNodeId = rootId;
-    std::shared_ptr<Node> currentNode;
-
-    while (true) {
-        auto page = bufferManager->pinPage(currentNodeId, SHARED);
-        std::span<const char> bytes(page->pageData.get(), PAGE_SIZE);
-
-        auto isLeaf = NodeSerializer<K>::isLeaf(bytes);
-
-        if (isLeaf) {
-            auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
-            currentNode = std::make_unique<LeafNode<K> >(leafNode);
-            break;
-        }
-
-        auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
-        currentNode = std::make_unique<InnerNode<K> >(innerNode);
-
-        std::shared_ptr<InnerNode<K> > castedNode = static_pointer_cast<InnerNode<K> >(currentNode);
-        int keyIndex = castedNode->getKeyIndex(key);
-
-        PageID childId = castedNode->children[keyIndex];
-
-        currentNodeId = childId;
-    }
-
-    // current node is leaf
-    std::shared_ptr<LeafNode<K> > leafNode = static_pointer_cast<LeafNode<K> >(currentNode);
+    auto leafNode = findLeafNode(key);
 
     auto record = leafNode->getRecord(key);
 
@@ -292,7 +237,6 @@ bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
     auto page = bufferManager->pinPage(record.pageId, SHARED);
     page->deleteTuple(record.slotIndex);
 
-    // TODO: Do not pass in reason
     size_t newSlotIndx = page->addTuple(newValue->clone(), nullptr);
     auto originalPageId = record.pageId;
     auto newPageId = originalPageId;
@@ -318,6 +262,39 @@ bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
         bufferManager->flushPage(originalPageId);
     }
     return true;
+}
+
+template<typename K>
+std::unique_ptr<LeafNode<K>> BTree<K>::findLeafNode(K key) {
+    auto currentNodeId = rootId;
+    std::unique_ptr<Node> currentNode;
+
+    while (true) {
+        auto page = bufferManager->pinPage(currentNodeId, SHARED);
+        std::span<const char> bytes(page->pageData.get(), PAGE_SIZE);
+
+        auto isLeaf = NodeSerializer<K>::isLeaf(bytes);
+
+        if (isLeaf) {
+            auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
+            currentNode = std::make_unique<LeafNode<K> >(leafNode);
+            break;
+        }
+
+        auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
+        currentNode = std::make_unique<InnerNode<K> >(innerNode);
+
+        std::unique_ptr<InnerNode<K>> castedNode(static_cast<InnerNode<K>*>(currentNode.release()));
+        int keyIndex = castedNode->getKeyIndex(key);
+
+        PageID childId = castedNode->children[keyIndex];
+
+        currentNodeId = childId;
+    }
+
+    // current node is leaf
+    std::unique_ptr<LeafNode<K>> leafNode(static_cast<LeafNode<K>*>(currentNode.release()));
+    return leafNode;
 }
 
 template<typename K>

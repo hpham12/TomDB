@@ -837,3 +837,24 @@ TEST(BTreeTest, UpdateWithLargerTuple) {
     EXPECT_STREQ(field4->value.get(), "Test");
 }
 
+TEST(BTreeTest, UpdateNonExistentKey) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(1, "value"));
+        return tuple;
+    };
+
+    for (int key = 0; key < 10; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    std::unique_ptr<Tuple> newTuple = std::make_unique<Tuple>();
+
+    newTuple->addField(std::make_unique<Field>("HelloWorld", "f0"));
+    EXPECT_FALSE(btree.update(11, std::move(newTuple)));
+}
