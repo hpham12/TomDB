@@ -20,7 +20,8 @@ public:
 class Page {
 public:
     std::unique_ptr<char[]> pageData = std::make_unique<char[]>(PAGE_SIZE);
-    size_t metadata_size = sizeof(Slot) * MAX_SLOTS;
+    static constexpr size_t METADATA_SIZE = sizeof(Slot) * MAX_SLOTS;
+    static constexpr size_t MAX_SLOT_SIZE = PAGE_SIZE - METADATA_SIZE;
 
     Page();
 

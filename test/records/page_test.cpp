@@ -64,7 +64,7 @@ TEST(PageTest, AddTupleFailsWhenRunningOutOfSpace) {
     Page page;
     std::unique_ptr<char[]> failReason = std::make_unique<char[]>(512);
     auto tupleSize = createLargeTestTuple()->getSize();
-    auto maxTuplesCanBeAdded = (PAGE_SIZE - page.metadata_size)/tupleSize;
+    auto maxTuplesCanBeAdded = (PAGE_SIZE - page.METADATA_SIZE)/tupleSize;
     for (size_t i = 0; i < maxTuplesCanBeAdded; i++) {
         size_t insertedIndex = page.addTuple(createLargeTestTuple(), failReason.get());
         ASSERT_EQ(insertedIndex, i);
@@ -159,7 +159,7 @@ TEST(PageTest, TupleCanExactlyFillRemainingSpace) {
     auto tuple = std::make_unique<Tuple>();
 
     const size_t overhead = sizeof(uint32_t) + sizeof(FieldType) + sizeof(uint16_t) + sizeof(uint8_t) + 5;
-    std::string s(PAGE_SIZE - page.metadata_size - overhead, 'x');
+    std::string s(PAGE_SIZE - page.METADATA_SIZE - overhead, 'x');
     tuple->addField(std::make_unique<Field>(s, "value"));
 
     ASSERT_EQ(page.addTuple(std::move(tuple), nullptr), 0);

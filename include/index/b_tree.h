@@ -18,6 +18,7 @@ class BTree {
   std::unique_ptr<BufferManager> bufferManager = std::make_unique<BufferManager>();
   std::string indexFileId;
   std::string dataFileId;
+  std::unique_ptr<LeafNode<K>> findLeafNode(K key);
 
 public:
   BTree(std::filesystem::path indexFilePath, std::string indexFileId,

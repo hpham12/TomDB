@@ -7,6 +7,7 @@
 
 #include "index/node_serializer.h"
 #include "index/node.h"
+#include "records/page.h"
 
 template<typename K>
 BTree<K>::BTree(std::filesystem::path indexFilePath, std::string indexFileId,
@@ -58,6 +59,10 @@ BTree<K>::BTree(std::filesystem::path indexFilePath, std::string indexFileId,
 
 template<typename K>
 bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
+    if (value->getSize() > Page::MAX_SLOT_SIZE) {
+        std::cerr << "Entry is too large" << '\n';
+        return false;
+    }
     // Approach: Traverse top-down and preemptively split full nodes
 
     // Split root node if full
@@ -183,7 +188,6 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
 
     size_t slotIndx = dataPage->addTuple(value->clone(), nullptr);
     if (slotIndx == INVALID_VALUE) {
-        bufferManager->extend(dataFileId);
         dataPageId = bufferManager->getAvailablePageId(dataFileId);
         dataPage = bufferManager->pinPage(dataPageId, EXCLUSIVE);
         slotIndx = dataPage->addTuple(value->clone(), nullptr);
@@ -210,8 +214,68 @@ bool BTree<K>::remove(K key) {
 
 template<typename K>
 std::unique_ptr<Tuple> BTree<K>::get(K key) {
+    auto leafNode = findLeafNode(key);
+
+    auto record = leafNode->getRecord(key);
+
+    if (record == INVALID_RECORD) {
+        return nullptr;
+    }
+
+    auto page = bufferManager->pinPage(record.pageId, SHARED);
+    auto tuple = page->getTuple(record.slotIndex);
+    return tuple;
+}
+
+template<typename K>
+bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
+    if (newValue->getSize() > Page::MAX_SLOT_SIZE) {
+        std::cerr << "New entry is too large!" << '\n';
+        return false;
+    }
+    auto leafNode = findLeafNode(key);
+
+    auto record = leafNode->getRecord(key);
+
+    if (record == INVALID_RECORD) {
+        std::cerr << "key not found" << std::endl;
+        return false;
+    }
+
+    auto originalPage = bufferManager->pinPage(record.pageId, EXCLUSIVE);
+    originalPage->deleteTuple(record.slotIndex);
+
+    size_t newSlotIndx = originalPage->addTuple(newValue->clone(), nullptr);
+    auto originalPageId = record.pageId;
+    auto newPageId = originalPageId;
+    PageGuard newPage; // avoid page unpin
+    if (newSlotIndx == INVALID_VALUE) {
+        newPageId = bufferManager->getAvailablePageId(dataFileId);
+        newPage = bufferManager->pinPage(newPageId, EXCLUSIVE);
+        newSlotIndx = newPage->addTuple(newValue->clone(), nullptr);
+    }
+
+    if (newSlotIndx == INVALID_VALUE) {
+        return false;
+    }
+    if (!leafNode->update(key, Record{.pageId = newPageId, .slotIndex = newSlotIndx})) {
+        return false;
+    }
+
+    auto currentIndexPage = bufferManager->pinPage(leafNode->id, EXCLUSIVE);
+    memcpy(currentIndexPage->pageData.get(), NodeSerializer<K>::serialize(*leafNode).data(), PAGE_SIZE);
+    bufferManager->flushPage(leafNode->id);
+    bufferManager->flushPage(newPageId);
+    if (newPageId != originalPageId) {
+        bufferManager->flushPage(originalPageId);
+    }
+    return true;
+}
+
+template<typename K>
+std::unique_ptr<LeafNode<K>> BTree<K>::findLeafNode(K key) {
     auto currentNodeId = rootId;
-    std::shared_ptr<Node> currentNode;
+    std::unique_ptr<Node> currentNode;
 
     while (true) {
         auto page = bufferManager->pinPage(currentNodeId, SHARED);
@@ -228,7 +292,7 @@ std::unique_ptr<Tuple> BTree<K>::get(K key) {
         auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
         currentNode = std::make_unique<InnerNode<K> >(innerNode);
 
-        std::shared_ptr<InnerNode<K> > castedNode = static_pointer_cast<InnerNode<K> >(currentNode);
+        std::unique_ptr<InnerNode<K>> castedNode(static_cast<InnerNode<K>*>(currentNode.release()));
         int keyIndex = castedNode->getKeyIndex(key);
 
         PageID childId = castedNode->children[keyIndex];
@@ -237,22 +301,8 @@ std::unique_ptr<Tuple> BTree<K>::get(K key) {
     }
 
     // current node is leaf
-    std::shared_ptr<LeafNode<K> > leafNode = static_pointer_cast<LeafNode<K> >(currentNode);
-
-    auto record = leafNode->getRecord(key);
-
-    if (record == INVALID_RECORD) {
-        return nullptr;
-    }
-
-    auto page = bufferManager->pinPage(record.pageId, SHARED);
-    auto tuple = page->getTuple(record.slotIndex);
-    return tuple;
-}
-
-template<typename K>
-bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
-    return false;
+    std::unique_ptr<LeafNode<K>> leafNode(static_cast<LeafNode<K>*>(currentNode.release()));
+    return leafNode;
 }
 
 template<typename K>

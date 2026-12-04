@@ -88,11 +88,23 @@ public:
     int getKeyIndex(K key) const;
 
     /**
+     * Get the index of <code>key</code> in <code>keys</code>
+     */
+    int findKey(K key) const;
+
+    /**
      * Add a key and record to the node.
      *
      * @return <code>true</code> if insertion is successful, <code>false</code> otherwise
      */
     bool add(K key, Record record);
+
+    /**
+     * Update a record, given a key
+     *
+     * @return <code>true</code> if update is successful, <code>false</code> otherwise
+     */
+    bool update(K key, Record newRecord);
 
     static uint16_t getKCapacity() {
         return kCapacity;
