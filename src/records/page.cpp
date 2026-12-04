@@ -43,7 +43,7 @@ size_t Page::addTuple(std::unique_ptr<Tuple> tuple, char* reason) {
 
     size_t offset;
     if (slotIndex == 0) {
-        offset = metadata_size;
+        offset = METADATA_SIZE;
     } else {
         offset = slots[slotIndex - 1].offset + slots[slotIndex - 1].size;
     }

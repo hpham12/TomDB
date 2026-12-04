@@ -99,6 +99,20 @@ TEST(BTreeTest, Insert) {
     EXPECT_STREQ(field3->value.get(), "Hello World");
 }
 
+TEST(BTreeTest, InsertWithTupleTooLarge) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    std::unique_ptr<Tuple> newTuple = std::make_unique<Tuple>();
+
+    std::string s(Page::MAX_SLOT_SIZE + 1, '\1');
+    newTuple->addField(std::make_unique<Field>(s, "f0"));
+
+    ASSERT_FALSE(btree.insert(1, std::move(newTuple)));
+}
+
+
 TEST(BTreeTest, GetAfterRootSplit) {
     BTree<int> tree(generateRandomFilePath(), "index", generateRandomFilePath(), "data");
     const int capacity = LeafNode<int>::getKCapacity();
@@ -857,4 +871,25 @@ TEST(BTreeTest, UpdateNonExistentKey) {
 
     newTuple->addField(std::make_unique<Field>("HelloWorld", "f0"));
     EXPECT_FALSE(btree.update(11, std::move(newTuple)));
+}
+
+TEST(BTreeTest, UpdateWithTupleTooLarge) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(1, "value"));
+        return tuple;
+    };
+
+    ASSERT_TRUE(btree.insert(1, makeTuple(1)));
+
+    std::unique_ptr<Tuple> newTuple = std::make_unique<Tuple>();
+
+    std::string s(Page::MAX_SLOT_SIZE + 1, '\1');
+    newTuple->addField(std::make_unique<Field>(s, "f0"));
+    EXPECT_FALSE(btree.update(1, std::move(newTuple)));
 }

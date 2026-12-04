@@ -7,6 +7,7 @@
 
 #include "index/node_serializer.h"
 #include "index/node.h"
+#include "records/page.h"
 
 template<typename K>
 BTree<K>::BTree(std::filesystem::path indexFilePath, std::string indexFileId,
@@ -58,6 +59,10 @@ BTree<K>::BTree(std::filesystem::path indexFilePath, std::string indexFileId,
 
 template<typename K>
 bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
+    if (value->getSize() > Page::MAX_SLOT_SIZE) {
+        std::cerr << "Entry is too large" << '\n';
+        return false;
+    }
     // Approach: Traverse top-down and preemptively split full nodes
 
     // Split root node if full
@@ -225,6 +230,10 @@ std::unique_ptr<Tuple> BTree<K>::get(K key) {
 
 template<typename K>
 bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
+    if (newValue->getSize() > Page::MAX_SLOT_SIZE) {
+        std::cerr << "New entry is too large!" << '\n';
+        return false;
+    }
     auto leafNode = findLeafNode(key);
 
     auto record = leafNode->getRecord(key);
@@ -234,7 +243,7 @@ bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
         return false;
     }
 
-    auto page = bufferManager->pinPage(record.pageId, SHARED);
+    auto page = bufferManager->pinPage(record.pageId, EXCLUSIVE);
     page->deleteTuple(record.slotIndex);
 
     size_t newSlotIndx = page->addTuple(newValue->clone(), nullptr);
