@@ -188,7 +188,6 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
 
     size_t slotIndx = dataPage->addTuple(value->clone(), nullptr);
     if (slotIndx == INVALID_VALUE) {
-        bufferManager->extend(dataFileId);
         dataPageId = bufferManager->getAvailablePageId(dataFileId);
         dataPage = bufferManager->pinPage(dataPageId, EXCLUSIVE);
         slotIndx = dataPage->addTuple(value->clone(), nullptr);
@@ -250,10 +249,9 @@ bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
     auto originalPageId = record.pageId;
     auto newPageId = originalPageId;
     if (newSlotIndx == INVALID_VALUE) {
-        bufferManager->extend(dataFileId);
         newPageId = bufferManager->getAvailablePageId(dataFileId);
-        page = bufferManager->pinPage(newPageId, EXCLUSIVE);
-        newSlotIndx = page->addTuple(newValue->clone(), nullptr);
+        auto newPage = bufferManager->pinPage(newPageId, EXCLUSIVE);
+        newSlotIndx = newPage->addTuple(newValue->clone(), nullptr);
     }
 
     if (newSlotIndx == INVALID_VALUE) {
