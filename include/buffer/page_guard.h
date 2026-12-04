@@ -22,6 +22,7 @@ class PageGuard {
     FRIEND_TEST(PageGuardTest, EqualOperator);
 
 public:
+    PageGuard() = default;
     PageGuard(BufferManager *bufferManager, BufferFrame *bufferFrame);
     ~PageGuard();
 

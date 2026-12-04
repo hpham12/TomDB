@@ -242,15 +242,16 @@ bool BTree<K>::update(K key, std::unique_ptr<Tuple> newValue) {
         return false;
     }
 
-    auto page = bufferManager->pinPage(record.pageId, EXCLUSIVE);
-    page->deleteTuple(record.slotIndex);
+    auto originalPage = bufferManager->pinPage(record.pageId, EXCLUSIVE);
+    originalPage->deleteTuple(record.slotIndex);
 
-    size_t newSlotIndx = page->addTuple(newValue->clone(), nullptr);
+    size_t newSlotIndx = originalPage->addTuple(newValue->clone(), nullptr);
     auto originalPageId = record.pageId;
     auto newPageId = originalPageId;
+    PageGuard newPage; // avoid page unpin
     if (newSlotIndx == INVALID_VALUE) {
         newPageId = bufferManager->getAvailablePageId(dataFileId);
-        auto newPage = bufferManager->pinPage(newPageId, EXCLUSIVE);
+        newPage = bufferManager->pinPage(newPageId, EXCLUSIVE);
         newSlotIndx = newPage->addTuple(newValue->clone(), nullptr);
     }
 
