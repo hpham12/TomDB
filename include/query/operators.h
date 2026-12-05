@@ -177,7 +177,7 @@ class UpdateOperator : public Operator {
     std::shared_ptr<BTree<Key> > index;
 
     FRIEND_TEST(QueryProcessorTest, ParseUpdateQuery);
-
+    FRIEND_TEST(UpdateOperatorTest, TestE2ELifeCycle);
 
 public:
     void open() override;
@@ -195,6 +195,10 @@ public:
     }
 
     ~UpdateOperator() override = default;
+
+    [[nodiscard]] bool isIndexValid() const {
+        return index != nullptr;
+    }
 };
 
 #endif //TOMDB_OPERATORS_H
