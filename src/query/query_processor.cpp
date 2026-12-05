@@ -7,7 +7,6 @@
 
 #include <charconv>
 #include <regex>
-#include <vector>
 
 void QueryProcessor::execute(std::unique_ptr<Operator> &op) {
     op->open();
@@ -51,9 +50,27 @@ std::unique_ptr<Operator> QueryProcessor::parse(string query, const shared_ptr<M
     } else if (std::regex_match(query, match, INSERT_PATTERN)) {
         auto parsed = parseJson(match[2].str());
         if (!parsed) {
-            throw std::invalid_argument("Invalid query type");
+            throw std::invalid_argument("Invalid insert value");
+        }
+        if (parsed->key == 0) {
+            throw std::invalid_argument("Primary key should be present and not equal to 0");
         }
         op = std::make_unique<InsertOperator>(std::move(parsed->tuple), parsed->key, match[1].str(), metadata);
+    } else if (std::regex_match(query, match, UPDATE_PATTERN)) {
+        const std::string idText = match[3].str();
+        int id{};
+        const auto result = std::from_chars(idText.data(), idText.data() + idText.size(), id);
+        if (result.ec != std::errc{} || result.ptr != idText.data() + idText.size()) {
+            throw std::invalid_argument("Invalid update id");
+        }
+
+        auto parsed = parseJson(match[2].str(), false);
+        if (!parsed) {
+            throw std::invalid_argument("Invalid update value");
+        }
+
+        parsed->tuple->addField(std::make_unique<Field>(id, "id"));
+        op = std::make_unique<UpdateOperator>(match[1].str(), metadata, static_cast<Key>(id), std::move(parsed->tuple));
     } else if (std::regex_match(query, match, CREATE_PATTERN)) {
         op = std::make_unique<CreateDocumentOperator>(match[1].str(), metadata);
     } else if (std::regex_match(query, match, REMOVE_PATTERN)) {

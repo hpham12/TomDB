@@ -37,6 +37,8 @@ public:
     [[nodiscard]] size_t getFieldCount() const { return fields.size(); }
 
     std::unique_ptr<Field> getField(size_t index);
+
+    std::unique_ptr<Field> getFieldByName(std::string_view fieldName);
 };
 
 #endif //TOMDB_TUPLE_H

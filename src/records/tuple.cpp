@@ -66,3 +66,13 @@ std::unique_ptr<Field> Tuple::getField(size_t index) {
 
     return fields[index]->clone();
 }
+
+std::unique_ptr<Field> Tuple::getFieldByName(std::string_view fieldName) {
+    for (auto const &field : fields) {
+        if (field->name == fieldName) {
+            return field->clone();
+        }
+    }
+
+    return nullptr;
+}

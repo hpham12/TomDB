@@ -79,7 +79,8 @@ public:
 
     void close() override;
 
-    explicit PrintOperator(std::unique_ptr<Operator> input) : input(std::move(input)) {}
+    explicit PrintOperator(std::unique_ptr<Operator> input) : input(std::move(input)) {
+    }
 
     ~PrintOperator() override = default;
 };
@@ -88,7 +89,7 @@ class InsertOperator : public Operator {
     std::unique_ptr<Tuple> tupleToInsert;
     Key keyToInsert;
     std::string document;
-    std::shared_ptr<BTree<Key>> index;
+    std::shared_ptr<BTree<Key> > index;
     bool inserted = false;
     std::shared_ptr<Metadata> metadata;
 
@@ -165,6 +166,35 @@ public:
     };
 
     ~DropDocumentOperator() override = default;
+};
+
+class UpdateOperator : public Operator {
+    std::string document;
+    std::shared_ptr<Metadata> metadata;
+    Key key;
+    bool updated = false;
+    std::unique_ptr<Tuple> newTuple = nullptr;
+    std::shared_ptr<BTree<Key> > index;
+
+    FRIEND_TEST(QueryProcessorTest, ParseUpdateQuery);
+
+
+public:
+    void open() override;
+
+    bool next() override;
+
+    std::unique_ptr<Tuple> getOutput() override;
+
+    void close() override;
+
+    UpdateOperator(std::string document,
+                   const std::shared_ptr<Metadata> &metadata,
+                   const Key key, std::unique_ptr<Tuple> &&newTuple)
+        : document(std::move(document)), metadata(metadata), key(key), newTuple(std::move(newTuple)) {
+    }
+
+    ~UpdateOperator() override = default;
 };
 
 #endif //TOMDB_OPERATORS_H
