@@ -41,7 +41,7 @@ FetchContent_MakeAvailable(nlohmann_json)
 
 add_library(tomdb_lib
         src/metadata.cpp
-        src/query/insert_json.cpp
+        src/query/json_handler.cpp
         src/query/operators.cpp
         src/query/query_processor.cpp
         src/records/field.cpp
@@ -142,7 +142,7 @@ add_executable(tomdb_tests
         test/index/b_tree_test.cpp
         test/index/node_test.cpp
         test/index/node_serializer_test.cpp
-        test/query/insert_json_test.cpp
+        test/query/json_handler_test.cpp
         test/query/query_processor_test.cpp
         include/query/query_processor.h
         test/metadata_test.cpp

@@ -20,7 +20,7 @@ flowchart TD
 
 `Metadata` loads the document catalog at startup and opens one B-tree per document. `CREATE DOCUMENT` and `REMOVE DOCUMENT` update the catalog and create or remove both files for the document. [Metadata implementation](../../src/metadata.cpp)
 
-`INSERT` converts a flat JSON object to a tuple, stores it on a data page, and indexes its `id`. B-tree leaves map keys to data page IDs and slot numbers. `SELECT` uses that mapping to retrieve one tuple and project the requested fields. [JSON parser](../../src/query/insert_json.cpp) · [B-tree implementation](../../include/index/b_tree.tpp)
+`INSERT` converts a flat JSON object to a tuple, stores it on a data page, and indexes its `id`. B-tree leaves map keys to data page IDs and slot numbers. `SELECT` uses that mapping to retrieve one tuple and project the requested fields. [JSON parser](../../src/query/json_handler.cpp) · [B-tree implementation](../../include/index/b_tree.tpp)
 
 ## Component reference
 

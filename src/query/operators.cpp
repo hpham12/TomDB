@@ -196,3 +196,35 @@ std::unique_ptr<Tuple> PrintOperator::getOutput() {
 void PrintOperator::close() {
     input->close();
 }
+
+// ---- UpdateOperator ---- //
+
+void UpdateOperator::open() {
+    if (!metadata->containsDocument(document)) {
+        std::cerr << "Document not exist" << '\n';
+        return;
+    }
+
+    index = metadata->getIndex(document);
+}
+
+bool UpdateOperator::next() {
+    if (updated || index == nullptr || newTuple == nullptr) {
+        return false;
+    }
+
+    if (!index->update(key, newTuple->clone())) {
+        return false;
+    }
+
+    updated = true;
+    return true;
+}
+
+std::unique_ptr<Tuple> UpdateOperator::getOutput() {
+    return nullptr;
+}
+
+void UpdateOperator::close() {
+    
+}

@@ -1,11 +1,11 @@
-#include "query/insert_json.h"
+#include "query/json_handler.h"
 
 #include <cstring>
 #include <gtest/gtest.h>
 #include <string>
 
-TEST(InsertJsonTest, ParsesScalarsInObjectOrder) {
-    auto result = parseInsertJson(R"({"name":"Hieu","id":17,"score":-2.5,"age":-3})");
+TEST(JsonHandlerTest, ParsesScalarsInObjectOrder) {
+    auto result = parseJson(R"({"name":"Hieu","id":17,"score":-2.5,"age":-3})");
     ASSERT_TRUE(result);
     EXPECT_EQ(result->key, 17u);
 
@@ -37,17 +37,17 @@ TEST(InsertJsonTest, ParsesScalarsInObjectOrder) {
     EXPECT_THROW(result->tuple->getField(4), std::out_of_range);
 }
 
-TEST(InsertJsonTest, DecodesEscapesAndUnicode) {
-    auto result = parseInsertJson(R"({"\u0069d":0,"value":"quote: \" slash: \\ \uD83D\uDE03"})");
+TEST(JsonHandlerTest, DecodesEscapesAndUnicode) {
+    auto result = parseJson(R"({"\u0069d":0,"value":"quote: \" slash: \\ \uD83D\uDE03"})");
     ASSERT_TRUE(result);
     auto field = result->tuple->getField(1);
     EXPECT_EQ(field->name, "value");
     EXPECT_EQ(std::string(field->value.get(), field->size), "quote: \" slash: \\ \xF0\x9F\x98\x83");
 }
 
-TEST(InsertJsonTest, RejectsInvalidObjects) {
+TEST(JsonHandlerTest, RejectsInvalidObjects) {
     const char* invalid[] = {
-        "{}", R"({"name":"Ada"})", R"({"id":"1"})", R"({"id":-1})",
+        R"({"id":"1"})", R"({"id":-1})",
         R"({"id":1.0})", R"({"id":1e0})", R"({"id":1,"id":2})",
         R"({"id":1,"\u0069d":2})", R"({"id":1,"x":1,"x":2})",
         R"({"id":1,})", R"({"id":01})", R"({"id":1} trailing)",
@@ -59,11 +59,11 @@ TEST(InsertJsonTest, RejectsInvalidObjects) {
         R"({"id":1,"x":1e-100})", R"({"id":1,"x":"\q"})"
     };
     for (const auto* json : invalid) {
-        EXPECT_FALSE(parseInsertJson(json)) << json;
+        EXPECT_FALSE(parseJson(json)) << json;
     }
 }
 
-TEST(InsertJsonTest, RejectsStringsExceedingFieldCapacity) {
+TEST(JsonHandlerTest, RejectsStringsExceedingFieldCapacity) {
     const std::string json = R"({"id":1,"value":")" + std::string(65536, 'a') + R"("})";
-    EXPECT_FALSE(parseInsertJson(json));
+    EXPECT_FALSE(parseJson(json));
 }

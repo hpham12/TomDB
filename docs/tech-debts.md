@@ -3,8 +3,8 @@
 ## High priority
 
 - [x] **Fix B-tree page pinning.** Review the pinning logic so writes honor exclusive access. [B-tree implementation](../include/index/b_tree.tpp)
-- [x] **Audit generated code.** Review and clean up the node serializer, node deserializer, and JSON parser. [Node codec](../include/index/node_serializer.h) · [JSON parser](../src/query/insert_json.cpp)
-- [ ] **Add B-tree updates.** Implement updates to existing records through the index. [B-tree implementation](../include/index/b_tree.tpp)
+- [x] **Audit generated code.** Review and clean up the node serializer, node deserializer, and JSON parser. [Node codec](../include/index/node_serializer.h) · [JSON parser](../src/query/json_handler.cpp)
+- [x] **Add B-tree updates.** Implement updates to existing records through the index. [B-tree implementation](../include/index/b_tree.tpp)
 - [ ] **Add B-tree deletion.** Implement deletion of individual records through the index. [B-tree implementation](../include/index/b_tree.tpp)
 - [ ] **Add B-tree range queries.** Implement lookups over a range of keys. [B-tree implementation](../include/index/b_tree.tpp)
 - [ ] **Support look up by specific field(s)**. This covers UPDATE, DELETE, and SELECT.
@@ -19,3 +19,5 @@
 - [ ] **Efficient space utilization.** How to save space by not persisting file name for each node?
 - [ ] **Handling concurrency.**
 - [ ] **Support nested JSON.** Currently, only flat JSON is supported. Nested jSON should be handled, both for storage and query.
+- [ ] **Support partial update.**
+- [ ] **Clean up temp data file after each test**

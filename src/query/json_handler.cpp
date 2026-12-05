@@ -1,4 +1,4 @@
-#include "query/insert_json.h"
+#include "query/json_handler.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,37 +17,48 @@ class InsertJsonHandler : public nlohmann::json_sax<Json> {
     std::unordered_set<std::string> names;
     std::string currentName;
     std::uint64_t id = 0;
-    bool hasId = false;
     bool objectStarted = false;
     bool objectFinished = false;
+
+    bool shouldHonorId = false;
+
+    bool ignoresId() const {
+        return !shouldHonorId && currentName == "id";
+    }
 
     bool addInteger(int value) {
         if (currentName == "id") {
             if (value < 0) return false;
             id = static_cast<std::uint64_t>(value);
-            hasId = true;
         }
         tuple->addField(std::make_unique<Field>(value, currentName));
         return true;
     }
 
 public:
+    InsertJsonHandler(bool shouldHonorId) : shouldHonorId(shouldHonorId) {}
+
     bool null() override { return false; }
     bool boolean(bool) override { return false; }
 
     bool number_integer(number_integer_t value) override {
+        if (ignoresId()) return true;
         // Negative JSON integers, including -0, cannot be used as an id.
-        if (currentName == "id") return false;
+        if (currentName == "id") {
+            return false;
+        }
         if (value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max()) return false;
         return addInteger(static_cast<int>(value));
     }
 
     bool number_unsigned(number_unsigned_t value) override {
+        if (ignoresId()) return true;
         if (value > static_cast<number_unsigned_t>(std::numeric_limits<int>::max())) return false;
         return addInteger(static_cast<int>(value));
     }
 
     bool number_float(number_float_t value, const string_t &token) override {
+        if (ignoresId()) return true;
         // JSON integers outside the library's integer range are reported as
         // floating-point values; they cannot fit in an integer Field.
         if (currentName == "id" || token.find_first_of(".eE") == std::string::npos || !std::isfinite(value) ||
@@ -65,6 +76,7 @@ public:
     }
 
     bool string(string_t &value) override {
+        if (ignoresId()) return true;
         if (currentName == "id" || value.size() > std::numeric_limits<std::uint16_t>::max() ||
             value.find('\0') != std::string::npos) return false;
         tuple->addField(std::make_unique<Field>(value, currentName));
@@ -98,14 +110,14 @@ public:
         return false;
     }
 
-    std::optional<ParsedInsertJson> result() {
-        if (!objectFinished || !hasId) return std::nullopt;
-        return ParsedInsertJson{id, std::move(tuple)};
+    std::optional<ParsedJson> result() {
+        if (!objectFinished) return std::nullopt;
+        return ParsedJson{id, std::move(tuple)};
     }
 };
 
-std::optional<ParsedInsertJson> parseInsertJson(std::string_view json) {
-    InsertJsonHandler handler;
+std::optional<ParsedJson> parseJson(std::string_view json, bool shouldHonorId) {
+    InsertJsonHandler handler(shouldHonorId);
     if (!Json::sax_parse(json.begin(), json.end(), &handler)) return std::nullopt;
     return handler.result();
 }

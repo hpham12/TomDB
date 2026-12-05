@@ -227,3 +227,17 @@ TEST(TupleTest, ClonePreservesFieldsAndOwnsIndependentCopy) {
     EXPECT_EQ(copy->getField(3)->serialize(), Field("copy only", "copy only").serialize());
     EXPECT_THROW(copy->getField(4), std::out_of_range);
 }
+
+TEST(TupleTest, GetFieldByName) {
+    Tuple tuple{};
+
+    tuple.addField(std::make_unique<Field>(123123123, "name1"));
+    tuple.addField(std::make_unique<Field>((float) 123.123, "name2"));
+    tuple.addField(std::make_unique<Field>("Hello World", "name3"));
+
+    auto const &field = tuple.getFieldByName("name1");
+    EXPECT_EQ(field->name, "name1");
+    EXPECT_EQ(*reinterpret_cast<int*>(field->value.get()), 123123123);
+
+    EXPECT_EQ(tuple.getFieldByName("invalid"), nullptr);
+}

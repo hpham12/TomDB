@@ -26,6 +26,10 @@ inline const std::regex REMOVE_PATTERN(
     R"(^\s*REMOVE\s+DOCUMENT\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$)",
     std::regex::icase);
 
+inline const std::regex UPDATE_PATTERN(
+    R"(^\s*UPDATE\s+([A-Za-z_][A-Za-z0-9_]*)\s+SET\s+(\{[\s\S]*\})\s+WHERE\s+ID\s*=\s*([0-9]+)\s*;?\s*$)",
+    std::regex::icase);
+
 class QueryProcessor {
 public:
     static std::unique_ptr<Operator> parse(string query, const shared_ptr<Metadata>& metadata, bool display);

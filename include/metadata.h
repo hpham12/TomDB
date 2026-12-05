@@ -17,7 +17,7 @@ inline constexpr size_t METADATA_SIZE = 8192;
 class Metadata {
     std::unordered_set<std::string> documents;
     size_t currentSize = 0;
-    std::unordered_map<std::string, std::shared_ptr<BTree<Key> > > indices;
+    std::unordered_map<std::string, std::shared_ptr<BTree<Key>>> indices;
     std::string rootPath;
 
     void initializeIndices();

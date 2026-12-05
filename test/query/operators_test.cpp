@@ -168,8 +168,10 @@ TEST(DropDocumentOperatorTest, TestE2ELifeCycleWithExistingDocument) {
     DropDocumentOperator op{document, metadata, "./tmp/"};
     ASSERT_NO_THROW(op.open());
     ASSERT_TRUE(op.next());
+    ASSERT_EQ(op.getOutput(), nullptr);
     ASSERT_FALSE(std::filesystem::exists(indexPath));
     ASSERT_FALSE(std::filesystem::exists(dataPath));
+    ASSERT_NO_THROW(op.close());
 
     metadata->filestream.close();
     std::filesystem::remove(metadataFilePath);
@@ -197,4 +199,33 @@ TEST(PrintOperatorTest, TestGetOutput) {
     PrintOperator printOp(std::move(selectOp));
 
     ASSERT_NO_THROW(printOp.getOutput());
+}
+
+TEST(UpdateOperatorTest, TestOpenWithInvalidDocument) {
+    std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
+    UpdateOperator op{"invalidDocument", metadata, 1, nullptr};
+
+    EXPECT_FALSE(op.isIndexValid());
+}
+
+TEST(UpdateOperatorTest, TestE2ELifeCycle) {
+    std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
+    metadata->addDocument("document7");
+    std::unique_ptr<Tuple> tuple = std::make_unique<Tuple>();
+
+    tuple->addField(std::make_unique<Field>(123123123, "f0"));
+    tuple->addField(std::make_unique<Field>((float) 123.123, "f1"));
+    tuple->addField(std::make_unique<Field>("Hello World", "f2"));
+
+    UpdateOperator op{"document7", metadata, 1, tuple->clone()};
+
+    op.open();
+
+    op.index->insert(1, tuple->clone());
+
+    ASSERT_TRUE(op.isIndexValid());
+    ASSERT_TRUE(op.next());
+    ASSERT_EQ(op.getOutput(), nullptr);
+    ASSERT_FALSE(op.next());
+    ASSERT_NO_THROW(op.close());
 }
