@@ -211,15 +211,16 @@ TEST(UpdateOperatorTest, TestE2ELifeCycle) {
     metadata->addDocument("document7");
     std::unique_ptr<Tuple> tuple = std::make_unique<Tuple>();
 
-    tuple->addField(std::make_unique<Field>(123123123, "name"));
-    tuple->addField(std::make_unique<Field>((float) 123.123, "name"));
-    tuple->addField(std::make_unique<Field>("Hello World", "Hello World"));
+    tuple->addField(std::make_unique<Field>(123123123, "f0"));
+    tuple->addField(std::make_unique<Field>((float) 123.123, "f1"));
+    tuple->addField(std::make_unique<Field>("Hello World", "f2"));
 
-    UpdateOperator op{"document7", metadata, 1, std::move(tuple)};
+    UpdateOperator op{"document7", metadata, 1, tuple->clone()};
+
+    op.open();
 
     op.index->insert(1, tuple->clone());
 
-    op.open();
     ASSERT_TRUE(op.isIndexValid());
     ASSERT_TRUE(op.next());
     ASSERT_EQ(op.getOutput(), nullptr);
