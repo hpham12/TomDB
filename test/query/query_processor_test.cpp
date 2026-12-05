@@ -119,3 +119,30 @@ TEST(QueryProcessorTest, ParseUpdateQuery) {
     EXPECT_EQ(field2->size, sizeof(float));
     EXPECT_FLOAT_EQ(*reinterpret_cast<float*>(field2->value.get()), 123.123);
 }
+
+TEST(QueryProcessorTest, Execute) {
+    std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
+    metadata->addDocument("document");
+    std::unique_ptr<Tuple> tuple = std::make_unique<Tuple>();
+
+    tuple->addField(std::make_unique<Field>(123123123, "f0"));
+    tuple->addField(std::make_unique<Field>((float) 123.123, "f1"));
+    tuple->addField(std::make_unique<Field>("Hello World", "f2"));
+
+    std::unique_ptr<Operator> op = std::make_unique<UpdateOperator>("document", metadata, 1, tuple->clone());
+
+    QueryProcessor queryProcessor;
+    ASSERT_NO_THROW(queryProcessor.execute(op));
+}
+
+TEST(QueryProcessorTest, ProcessQuery) {
+    std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
+    metadata->addDocument("document1");
+
+    QueryProcessor queryProcessor;
+    ASSERT_NO_THROW(queryProcessor.processQuery(
+        "SELECT * FROM users WHERE id = 1",
+        metadata,
+        false
+    ));
+}
