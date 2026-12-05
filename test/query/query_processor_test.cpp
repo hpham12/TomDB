@@ -120,6 +120,16 @@ TEST(QueryProcessorTest, ParseUpdateQuery) {
     EXPECT_FLOAT_EQ(*reinterpret_cast<float*>(field2->value.get()), 123.123);
 }
 
+TEST(QueryProcessorTest, ParseUpdateQueryWithInvalidId) {
+    std::shared_ptr<Metadata> metadata;
+
+    ASSERT_THROW(QueryProcessor::parse(
+        R"(UPDATE users SET {"id": 10, "name": "Tom", "money": 123.123} WHERE id = "lol")",
+        metadata,
+        false
+    ), std::invalid_argument);
+}
+
 TEST(QueryProcessorTest, Execute) {
     std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
     metadata->addDocument("document");
