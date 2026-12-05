@@ -168,8 +168,10 @@ TEST(DropDocumentOperatorTest, TestE2ELifeCycleWithExistingDocument) {
     DropDocumentOperator op{document, metadata, "./tmp/"};
     ASSERT_NO_THROW(op.open());
     ASSERT_TRUE(op.next());
+    ASSERT_EQ(op.getOutput(), nullptr);
     ASSERT_FALSE(std::filesystem::exists(indexPath));
     ASSERT_FALSE(std::filesystem::exists(dataPath));
+    ASSERT_NO_THROW(op.close());
 
     metadata->filestream.close();
     std::filesystem::remove(metadataFilePath);
