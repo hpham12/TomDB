@@ -238,4 +238,6 @@ TEST(TupleTest, GetFieldByName) {
     auto const &field = tuple.getFieldByName("name1");
     EXPECT_EQ(field->name, "name1");
     EXPECT_EQ(*reinterpret_cast<int*>(field->value.get()), 123123123);
+
+    EXPECT_EQ(tuple.getFieldByName("invalid"), nullptr);
 }
