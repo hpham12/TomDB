@@ -1,4 +1,4 @@
-#include "query/insert_json.h"
+#include "query/json_handler.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,6 @@ class InsertJsonHandler : public nlohmann::json_sax<Json> {
     std::unordered_set<std::string> names;
     std::string currentName;
     std::uint64_t id = 0;
-    bool hasId = false;
     bool objectStarted = false;
     bool objectFinished = false;
 
@@ -25,7 +24,6 @@ class InsertJsonHandler : public nlohmann::json_sax<Json> {
         if (currentName == "id") {
             if (value < 0) return false;
             id = static_cast<std::uint64_t>(value);
-            hasId = true;
         }
         tuple->addField(std::make_unique<Field>(value, currentName));
         return true;
@@ -37,7 +35,9 @@ public:
 
     bool number_integer(number_integer_t value) override {
         // Negative JSON integers, including -0, cannot be used as an id.
-        if (currentName == "id") return false;
+        if (currentName == "id") {
+            return false;
+        }
         if (value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max()) return false;
         return addInteger(static_cast<int>(value));
     }
@@ -98,13 +98,13 @@ public:
         return false;
     }
 
-    std::optional<ParsedInsertJson> result() {
-        if (!objectFinished || !hasId) return std::nullopt;
-        return ParsedInsertJson{id, std::move(tuple)};
+    std::optional<ParsedJson> result() {
+        if (!objectFinished) return std::nullopt;
+        return ParsedJson{id, std::move(tuple)};
     }
 };
 
-std::optional<ParsedInsertJson> parseInsertJson(std::string_view json) {
+std::optional<ParsedJson> parseJson(std::string_view json) {
     InsertJsonHandler handler;
     if (!Json::sax_parse(json.begin(), json.end(), &handler)) return std::nullopt;
     return handler.result();

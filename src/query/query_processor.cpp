@@ -3,7 +3,7 @@
 //
 
 #include "query/query_processor.h"
-#include "query/insert_json.h"
+#include "query/json_handler.h"
 
 #include <charconv>
 #include <regex>
@@ -49,7 +49,7 @@ std::unique_ptr<Operator> QueryProcessor::parse(string query, const shared_ptr<M
             op = std::move(selectOp);
         }
     } else if (std::regex_match(query, match, INSERT_PATTERN)) {
-        auto parsed = parseInsertJson(match[2].str());
+        auto parsed = parseJson(match[2].str());
         if (!parsed) {
             throw std::invalid_argument("Invalid query type");
         }
