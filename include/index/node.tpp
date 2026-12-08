@@ -68,6 +68,21 @@ int InnerNode<K>::getKeyIndex(K key) const {
 }
 
 template<class K>
+bool InnerNode<K>::removeKey(int index) {
+    throw std::logic_error("InnerNode::removeKey not implemented");
+}
+
+template<class K>
+bool InnerNode<K>::removeChildPointer(int index) {
+    throw std::logic_error("InnerNode::removeChildPointer not implemented");
+}
+
+template<class K>
+int InnerNode<K>::getChildPointerIndex(const PageID &child) const {
+    throw std::logic_error("InnerNode::getChildPointerIndex not implemented");
+}
+
+template<class K>
 int LeafNode<K>::getKeyIndex(K key) const {
     int low = 0;
     int high = count;
@@ -183,6 +198,21 @@ Record LeafNode<K>::getRecord(K key) const {
     }
 
     return INVALID_RECORD;
+}
+
+template<class K>
+bool LeafNode<K>::remove(K key) {
+    throw std::logic_error("LeafNode::remove not implemented");
+}
+
+template<class K>
+std::unique_ptr<LeafNode<K>> LeafNode<K>::getLeftSibling() {
+    throw std::logic_error("LeafNode::getLeftSibling not implemented");
+}
+
+template<class K>
+std::unique_ptr<LeafNode<K>> LeafNode<K>::getRightSibling() {
+    throw std::logic_error("LeafNode::getRightSibling not implemented");
 }
 
 #endif //TOMDB_NODE_TPP

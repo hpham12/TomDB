@@ -43,6 +43,10 @@ public:
 
   // This method should only be used for root node
   void splitLeafNode(LeafNode<K> *childNode);
+
+  void handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node);
+
+  void handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node);
 };
 
 #include "b_tree.tpp"

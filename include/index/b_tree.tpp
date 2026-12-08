@@ -209,8 +209,112 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
 
 template<typename K>
 bool BTree<K>::remove(K key) {
-    return false;
+    auto leafNode = findLeafNode(key);
+
+    if (!leafNode->containsKey(key)) {
+        return false;
+    }
+
+    leafNode->remove(key);
+    if (!leafNode->isRoot() && leafNode->isUnderFlow()) {
+        handleUnderFlow(leafNode);
+    }
+
+    return true;
 }
+
+template<typename K>
+void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
+    auto left = node->getLeftSibling();
+    auto right = node->getRightSibling();
+    auto parentPage = bufferManager->pinPage(node->parentId, EXCLUSIVE);
+    std::span<const char> parentBytes(parentPage->pageData.get(), PAGE_SIZE);
+    auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
+
+    if (left != nullptr && left->canDonate()) {
+        // move from left sibling
+        auto keyToMove = left->keys[left->count - 1];
+        auto recordToMove = left->records[left->count - 1];
+        node->add(keyToMove, recordToMove);
+        --left->count;
+
+        // update separator key
+        auto childPointerIndx = parentNode.getChildPointerIndex(left->getId());
+        parentNode.keys[childPointerIndx] = keyToMove;
+
+        // write changes to page
+        auto currentPage = bufferManager->pinPage(node->id, EXCLUSIVE);
+        memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
+
+        auto leftPage = bufferManager->pinPage(left->id, EXCLUSIVE);
+        memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
+
+        memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
+    } else if (right != nullptr && right->canDonate()) {
+        // move from right sibling
+        auto keyToMove = right->keys[0];
+        auto recordToMove = right->records[0];
+        node->add(keyToMove, recordToMove);
+        --right->count;
+
+        // update separator key
+        auto childPointerIndx = parentNode.getChildPointerIndex(left->getId());
+        parentNode.keys[childPointerIndx] = keyToMove;
+
+        // write changes to page
+        auto currentPage = bufferManager->pinPage(node->id, EXCLUSIVE);
+        memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
+
+        auto rightPage = bufferManager->pinPage(right->id, EXCLUSIVE);
+        memcpy(rightPage->pageData.get(), NodeSerializer<K>::serialize(*right).data(), PAGE_SIZE);
+
+        memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
+    } else {
+        // prefer left sibling if available
+        if (left != nullptr) {
+            // move all keys/records from current node to left sibling
+            for (int i = 0; i < node->count; i++) {
+                auto keyToMove = node->keys[i];
+                auto recordToMove = node->records[i];
+                left->add(keyToMove, recordToMove);
+            }
+            node->count = 0;
+
+            // find the index i of currentNode pointer
+            auto currentNodePointerIndx = parentNode.getChildPointerIndex(node->getId());
+
+            // remove currentNode pointer from parent and key at i - 1
+            parentNode.removeKey(currentNodePointerIndx);
+            parentNode.removeChildPointer(currentNodePointerIndx - 1);
+        } else {
+            // move all keys/records from right sibling to current node
+            for (int i = 0; i < right->count; i++) {
+                auto keyToMove = right->keys[i];
+                auto recordToMove = right->records[i];
+                node->add(keyToMove, recordToMove);
+            }
+            right->count = 0;
+
+            // find the index i of right sibling pointer
+            auto rightSiblingPointerIndx = parentNode.getChildPointerIndex(right->getId());
+
+            // remove right sibling pointer from parent and key at i - 1
+            parentNode.removeKey(rightSiblingPointerIndx);
+            parentNode.removeChildPointer(rightSiblingPointerIndx - 1);
+        }
+
+        --parentNode.count;
+        if (!parentNode.isRoot() && parentNode.isUnderFlow()) {
+            handleUnderFlow(std::make_unique<InnerNode<K>>(parentNode));
+        }
+    }
+}
+
+template<typename K>
+void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node) {
+    throw std::logic_error("handleUnderFlow for inner node is not yet documented");
+}
+
 
 template<typename K>
 std::unique_ptr<Tuple> BTree<K>::get(K key) {

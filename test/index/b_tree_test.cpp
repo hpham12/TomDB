@@ -881,7 +881,7 @@ TEST(BTreeTest, UpdateWithTupleTooLarge) {
     // setup tuple
     auto makeTuple = [](int key) {
         auto tuple = std::make_unique<Tuple>();
-        tuple->addField(std::make_unique<Field>(1, "value"));
+        tuple->addField(std::make_unique<Field>(key, "value"));
         return tuple;
     };
 
@@ -892,4 +892,21 @@ TEST(BTreeTest, UpdateWithTupleTooLarge) {
     std::string s(Page::MAX_SLOT_SIZE + 1, '\1');
     newTuple->addField(std::make_unique<Field>(s, "f0"));
     EXPECT_FALSE(btree.update(1, std::move(newTuple)));
+}
+
+TEST(BTreeTest, DeleteWhenLeafNodeIsRoot) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    ASSERT_TRUE(btree.insert(1, makeTuple(1)));
+
+    ASSERT_TRUE(btree.remove(1));
 }

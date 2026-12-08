@@ -36,8 +36,12 @@ public:
 
     void setId(const PageID &nodeId) { this->id = nodeId; }
 
-    virtual bool isLeaf() {
+    [[nodiscard]] bool isLeaf() const {
         return level == 0;
+    }
+
+    [[nodiscard]] bool isRoot() const {
+        return parentId == INVALID_PAGE_ID;
     }
 
     void incrementCount() {
@@ -63,6 +67,7 @@ class LeafNode : public Node {
     friend class NodeSerializer<K>;
     friend class BTree<K>;
     static constexpr uint16_t kCapacity = NodeFormat::Layout<K>::LEAF_CAPACITY;
+    static constexpr uint16_t minCapacity = kCapacity/2;
     std::array<Record, kCapacity> records{};
     std::array<K, kCapacity> keys{};
     PageID next = INVALID_PAGE_ID;
@@ -110,10 +115,35 @@ public:
         return kCapacity;
     }
 
-    PageID getNext() const { return next; }
+    [[nodiscard]] PageID getNext() const {
+        return next;
+    }
 
     bool isFull() override {
         return count == kCapacity;
+    }
+
+    /**
+     * Remove key and record from a leaf node
+     * @param key the key to remove
+     * @return <code>true</code> if remove successfully, <code>false</code> otherwise
+     */
+    [[nodiscard]] bool remove(K key);
+
+    [[nodiscard]] bool canDonate() const {
+        return count > minCapacity;
+    }
+
+    [[nodiscard]] std::unique_ptr<LeafNode> getLeftSibling();
+
+    [[nodiscard]] std::unique_ptr<LeafNode> getRightSibling();
+
+    [[nodiscard]] bool containsKey(K key) const {
+        return findKey(key) != -1;
+    }
+
+    [[nodiscard]] bool isUnderFlow() const {
+        return count < minCapacity;
     }
 };
 
@@ -122,6 +152,7 @@ class InnerNode : public Node {
     friend class NodeSerializer<K>;
     friend class BTree<K>;
     static constexpr uint16_t kCapacity = NodeFormat::Layout<K>::INNER_CAPACITY;
+    static constexpr uint16_t minCapacity = kCapacity/2;
     std::array<K, kCapacity> keys{};
     std::array<PageID, kCapacity + 1> children{};
 
@@ -166,6 +197,20 @@ public:
     bool isFull() override {
         return count == kCapacity;
     }
+
+    bool removeKey(int index);
+
+    bool removeChildPointer(int index);
+
+    [[nodiscard]] bool canDonate() const {
+        return count > minCapacity;
+    }
+
+    [[nodiscard]] bool isUnderFlow() const {
+        return count < minCapacity;
+    }
+
+    [[nodiscard]] int getChildPointerIndex(const PageID &child) const;
 };
 
 #include "node.tpp"
