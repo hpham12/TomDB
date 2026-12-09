@@ -15,10 +15,10 @@ TEST(NodeTest, IsFullRequiresConcreteNodeType) {
 
 TEST(LeafNodeTest, IsFullOnlyAfterReachingCapacity) {
     LeafNode<int> node;
-    Node& base = node;
+    Node &base = node;
     EXPECT_FALSE(node.isFull());
     EXPECT_FALSE(base.isFull());
-    const Record record{.pageId={"test", 0}, .slotIndex=0};
+    const Record record{.pageId = {"test", 0}, .slotIndex = 0};
     for (uint16_t i = 0; i < node.getKCapacity(); ++i) {
         ASSERT_FALSE(node.isFull());
         ASSERT_TRUE(node.add(i, record));
@@ -31,7 +31,7 @@ TEST(LeafNodeTest, IsFullOnlyAfterReachingCapacity) {
 
 TEST(InnerNodeTest, IsFullOnlyAfterReachingCapacity) {
     InnerNode<int> node;
-    Node& base = node;
+    Node &base = node;
     EXPECT_FALSE(node.isFull());
     EXPECT_FALSE(base.isFull());
     for (uint16_t i = 0; i < node.getKCapacity(); ++i) {
@@ -75,26 +75,66 @@ TEST(LeafNodeTest, Add) {
     LeafNode<int> leafNode;
 
     for (uint16_t i = 0; i < LeafNode<int>::getKCapacity(); i++) {
-        ASSERT_TRUE(leafNode.add(i, (Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<size_t>(i)})));
+        ASSERT_TRUE(
+            leafNode.add(i, (Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<
+                size_t>(i)})));
         ASSERT_EQ(leafNode.getCount(), i + 1);
     }
 
     // node is full, so another attempt to add will not succeed
-    ASSERT_FALSE(leafNode.add(123, Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<size_t>(123)}));
+    ASSERT_FALSE(
+        leafNode.add(123, Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<
+            size_t>(123)}));
 }
 
 TEST(LeafNodeTest, GetRecord) {
     LeafNode<int> leafNode;
 
     for (uint16_t i = 0; i < LeafNode<int>::getKCapacity(); i++) {
-        ASSERT_TRUE(leafNode.add(i, (Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<size_t>(i)})));
+        ASSERT_TRUE(
+            leafNode.add(i, (Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<
+                size_t>(i)})));
     }
 
     for (uint16_t i = 0; i < LeafNode<int>::getKCapacity(); i++) {
-        auto expectedRecord = Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<size_t>(i)};
+        auto expectedRecord = Record{
+            .pageId = PageID{.fileManagerId = "test", .fileManagerPageId = 1}, .slotIndex = static_cast<size_t>(i)
+        };
 
         ASSERT_EQ(leafNode.getRecord(i), expectedRecord);
     }
+}
+
+TEST(LeafNodeTest, RemoveKey) {
+    LeafNode<int> leafNode;
+
+    for (uint16_t i = 0; i < LeafNode<int>::getKCapacity(); i++) {
+        ASSERT_TRUE(
+            leafNode.add(i, (Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<size_t>(i)})));
+    }
+
+    int totalCount = leafNode.getCount();
+    ASSERT_EQ(totalCount, LeafNode<int>::getKCapacity());
+
+    for (uint16_t i = 0; i < LeafNode<int>::getKCapacity(); i++) {
+        ASSERT_TRUE(leafNode.remove(i));
+        ASSERT_EQ(leafNode.getCount(), totalCount - i - 1);
+
+        // Assert that lookup no longer succeeds
+        ASSERT_EQ(leafNode.findKey(i), -1);
+    }
+}
+
+TEST(LeafNodeTest, RemoveNonExistentKey) {
+    LeafNode<int> leafNode;
+    ASSERT_TRUE(
+        leafNode.add(0, (Record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=static_cast<
+            size_t>(0)})));
+
+    int totalCount = leafNode.getCount();
+    ASSERT_EQ(totalCount, 1);
+    ASSERT_FALSE(leafNode.remove(1));
+    ASSERT_EQ(leafNode.getCount(), totalCount);
 }
 
 TEST(InnerNodeTest, Initialization) {
@@ -141,7 +181,7 @@ TEST(InnerNodeTest, AddKeyAppendsAndRejectsFullNode) {
 
 TEST(InnerNodeTest, AddChildDoesNotIncreaseCount) {
     InnerNode<int> node;
-    const PageID child{.fileManagerId="test", .fileManagerPageId=1};
+    const PageID child{.fileManagerId = "test", .fileManagerPageId = 1};
     EXPECT_TRUE(node.addChild(child, 0));
     EXPECT_EQ(node.getCount(), 0);
 }
@@ -149,16 +189,16 @@ TEST(InnerNodeTest, AddChildDoesNotIncreaseCount) {
 TEST(InnerNodeTest, AddChildRejectsFullNode) {
     InnerNode<int> node;
     node.setCount(node.getKCapacity());
-    const PageID child{.fileManagerId="test", .fileManagerPageId=1};
+    const PageID child{.fileManagerId = "test", .fileManagerPageId = 1};
     EXPECT_FALSE(node.addChild(child, 1));
     EXPECT_EQ(node.getCount(), node.getKCapacity());
 }
 
 TEST(LeafNodeTest, AddShiftsKeysAndRecordsTogether) {
     LeafNode<int> node;
-    const Record low{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=0};
-    const Record middle{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=2}, .slotIndex=1};
-    const Record high{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=3}, .slotIndex=2};
+    const Record low{.pageId = PageID{.fileManagerId = "test", .fileManagerPageId = 1}, .slotIndex = 0};
+    const Record middle{.pageId = PageID{.fileManagerId = "test", .fileManagerPageId = 2}, .slotIndex = 1};
+    const Record high{.pageId = PageID{.fileManagerId = "test", .fileManagerPageId = 3}, .slotIndex = 2};
     ASSERT_TRUE(node.add(10, low));
     ASSERT_TRUE(node.add(30, high));
     ASSERT_TRUE(node.add(20, middle));
@@ -170,7 +210,7 @@ TEST(LeafNodeTest, AddShiftsKeysAndRecordsTogether) {
 
 TEST(LeafNodeTest, GetRecordReturnsInvalidForMissingKey) {
     LeafNode<int> node;
-    const Record record{.pageId=PageID{.fileManagerId="test", .fileManagerPageId=1}, .slotIndex=0};
+    const Record record{.pageId = PageID{.fileManagerId = "test", .fileManagerPageId = 1}, .slotIndex = 0};
     ASSERT_TRUE(node.add(10, record));
     EXPECT_EQ(node.getRecord(20), INVALID_RECORD);
 }

@@ -202,7 +202,17 @@ Record LeafNode<K>::getRecord(K key) const {
 
 template<class K>
 bool LeafNode<K>::remove(K key) {
-    throw std::logic_error("LeafNode::remove not implemented");
+    int index = findKey(key);
+    if (index == -1) {
+        return false;
+    }
+
+    for (int i = index; i < count - 1; ++i) {
+        keys[i] = keys[i + 1];
+        records[i] = records[i + 1];
+    }
+    count--;
+    return true;
 }
 
 template<class K>

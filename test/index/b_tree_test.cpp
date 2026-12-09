@@ -894,7 +894,7 @@ TEST(BTreeTest, UpdateWithTupleTooLarge) {
     EXPECT_FALSE(btree.update(1, std::move(newTuple)));
 }
 
-TEST(BTreeTest, DeleteWhenLeafNodeIsRoot) {
+TEST(BTreeRemoveTest, RemoveWhenLeafNodeIsRoot) {
     auto dataFilePath = generateRandomFilePath();
     auto indexFilePath = generateRandomFilePath();
     BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
@@ -906,7 +906,81 @@ TEST(BTreeTest, DeleteWhenLeafNodeIsRoot) {
         return tuple;
     };
 
-    ASSERT_TRUE(btree.insert(1, makeTuple(1)));
+    for (int i = 1; i <= 20; i++) {
+        ASSERT_TRUE(btree.insert(i, makeTuple(i)));
+    }
 
     ASSERT_TRUE(btree.remove(1));
+    ASSERT_EQ(btree.get(1), nullptr);
+}
+
+TEST(BTreeRemoveTest, RemoveNonExistentKey) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    for (int i = 1; i <= 20; i++) {
+        ASSERT_TRUE(btree.insert(i, makeTuple(i)));
+    }
+
+    ASSERT_FALSE(btree.remove(100));
+}
+
+TEST(BTreeTest, RemoveWhenLeafNodeIsRoot) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    for (int i = 1; i <= 20; i++) {
+        ASSERT_TRUE(btree.insert(i, makeTuple(i)));
+    }
+
+    ASSERT_TRUE(btree.remove(1));
+    ASSERT_EQ(btree.get(1), nullptr);
+}
+
+TEST(BTreeRemoveTest, LeftSiblingDonateToLeafNode) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int capacity = LeafNode<int>::getKCapacity();
+    const int midpoint = capacity / 2;
+
+    // Split the root leaf first, then keep filling its left child.
+    for (int key = capacity; key < (capacity*2) + 1; ++key) {
+        auto tuple = makeTuple(key);
+        ASSERT_TRUE(btree.insert(key, std::move(tuple)));
+    }
+
+    for (int key = 0; key < midpoint; key++) {
+        auto tuple = makeTuple(key);
+        ASSERT_TRUE(btree.insert(key, std::move(tuple)));
+    }
+
+    // remove the key from right child to trigger left sibling donation
+    for (int i = 0; i < 10 ; ++i) {
+        ASSERT_TRUE(btree.remove((capacity*2) - i));
+    }
 }

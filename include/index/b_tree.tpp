@@ -215,9 +215,17 @@ bool BTree<K>::remove(K key) {
         return false;
     }
 
-    leafNode->remove(key);
+    if (!leafNode->remove(key)) {
+        return false;
+    }
     if (!leafNode->isRoot() && leafNode->isUnderFlow()) {
         handleUnderFlow(leafNode);
+    } else {
+        // flush change for page
+        auto nodePage = bufferManager->pinPage(leafNode->getId(), EXCLUSIVE);
+        memcpy(nodePage->pageData.get(), NodeSerializer<K>::serialize(*leafNode).data(), PAGE_SIZE);
+
+        bufferManager->flushPage(leafNode->getId());
     }
 
     return true;
