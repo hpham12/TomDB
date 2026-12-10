@@ -254,7 +254,7 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
     }
 
     if (rightId == INVALID_PAGE_ID) {
-        left = nullptr;
+        right = nullptr;
     } else {
         rightPage = bufferManager->pinPage(rightId, EXCLUSIVE);
         std::span<const char> rightBytes(rightPage->pageData.get(), PAGE_SIZE);

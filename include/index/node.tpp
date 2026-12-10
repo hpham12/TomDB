@@ -79,7 +79,13 @@ bool InnerNode<K>::removeChildPointer(int index) {
 
 template<class K>
 int InnerNode<K>::getChildPointerIndex(const PageID &child) const {
-    throw std::logic_error("InnerNode::getChildPointerIndex not implemented");
+    for (int i = 0; i <= count; i++) {
+        if (children[i] == child) {
+            return i;
+        }
+    }
+
+    return -1;
 }
 
 template<class K>
