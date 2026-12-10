@@ -215,14 +215,4 @@ bool LeafNode<K>::remove(K key) {
     return true;
 }
 
-template<class K>
-std::unique_ptr<LeafNode<K>> LeafNode<K>::getLeftSibling() {
-    throw std::logic_error("LeafNode::getLeftSibling not implemented");
-}
-
-template<class K>
-std::unique_ptr<LeafNode<K>> LeafNode<K>::getRightSibling() {
-    throw std::logic_error("LeafNode::getRightSibling not implemented");
-}
-
 #endif //TOMDB_NODE_TPP
