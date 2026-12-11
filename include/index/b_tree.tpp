@@ -288,7 +288,7 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
         --right->count;
 
         // update separator key
-        auto childPointerIndx = parentNode.getChildPointerIndex(left->getId());
+        auto childPointerIndx = parentNode.getChildPointerIndex(right->getId());
         parentNode.keys[childPointerIndx] = keyToMove;
 
         // write changes to page

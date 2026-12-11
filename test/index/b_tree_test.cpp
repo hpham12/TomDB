@@ -981,6 +981,44 @@ TEST(BTreeRemoveTest, LeftSiblingDonateToLeafNode) {
 
     // remove the key from right child to trigger left sibling donation
     for (int i = 0; i < 10 ; ++i) {
-        ASSERT_TRUE(btree.remove((capacity*2) - i));
+        int key = (capacity*2) - i;
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
+    }
+}
+
+TEST(BTreeRemoveTest, RightSiblingDonateToLeafNode) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int capacity = LeafNode<int>::getKCapacity();
+    const int midPoint = capacity / 2;
+
+    // Split the root leaf first, then keep filling its right child.
+    for (int key = 0; key <= capacity; ++key) {
+        auto tuple = makeTuple(key);
+        ASSERT_TRUE(btree.insert(key, std::move(tuple)));
+    }
+
+    int newBaseKey = capacity + 1;
+    // add some wiggle room to avoid triggering leaf node split
+    for (int i = 0; i < midPoint - 2; i++) {
+        int key = i + newBaseKey;
+        auto tuple = makeTuple(key);
+        ASSERT_TRUE(btree.insert(key, std::move(tuple)));
+    }
+
+    // remove the key from left child to trigger right sibling donation
+    for (int key = 0; key < 10 ; ++key) {
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
     }
 }

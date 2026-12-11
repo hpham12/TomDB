@@ -134,10 +134,6 @@ public:
         return count > minCapacity;
     }
 
-    [[nodiscard]] std::unique_ptr<LeafNode> getLeftSibling();
-
-    [[nodiscard]] std::unique_ptr<LeafNode> getRightSibling();
-
     [[nodiscard]] bool containsKey(K key) const {
         return findKey(key) != -1;
     }
