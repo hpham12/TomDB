@@ -207,6 +207,8 @@ public:
     }
 
     [[nodiscard]] int getChildPointerIndex(const PageID &child) const;
+
+    [[nodiscard]] int findKey(K key) const;
 };
 
 #include "node.tpp"

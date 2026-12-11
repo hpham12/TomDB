@@ -69,12 +69,26 @@ int InnerNode<K>::getKeyIndex(K key) const {
 
 template<class K>
 bool InnerNode<K>::removeKey(int index) {
-    throw std::logic_error("InnerNode::removeKey not implemented");
+    if (index < 0 || index >= count) {
+        throw std::out_of_range("Index out of range");
+    }
+
+    for (int i = index; i < count - 1; ++i) {
+        keys[i] = keys[i + 1];
+    }
+    return true;
 }
 
 template<class K>
 bool InnerNode<K>::removeChildPointer(int index) {
-    throw std::logic_error("InnerNode::removeChildPointer not implemented");
+    if (index < 0 || index > count) {
+        throw std::out_of_range("Index out of range");
+    }
+
+    for (int i = index; i < count - 1; ++i) {
+        children[i] = children[i + 1];
+    }
+    return true;
 }
 
 template<class K>
@@ -82,6 +96,29 @@ int InnerNode<K>::getChildPointerIndex(const PageID &child) const {
     for (int i = 0; i <= count; i++) {
         if (children[i] == child) {
             return i;
+        }
+    }
+
+    return -1;
+}
+
+template<class K>
+int InnerNode<K>::findKey(K key) const {
+    int low = 0;
+    int high = count - 1;
+
+    while (low <= high) {
+        int mid = (low + high) / 2;
+        K midKey = keys[mid];
+
+        if (midKey == key) {
+            return mid;
+        }
+
+        if (midKey < key) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
         }
     }
 

@@ -176,3 +176,7 @@ void BufferManager::extend(const std::string& fileManagerId) const {
 void BufferManager::extend(const std::string& fileManagerId, size_t maxPageId) const {
     storageManager->extend(fileManagerId, maxPageId);
 }
+
+void BufferManager::removePage(PageID pageId) {
+    // TODO: Implement
+}

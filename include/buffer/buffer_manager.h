@@ -81,6 +81,7 @@ public:
     void extend(const std::string& fileManagerId) const;
     // Extend the file through maxPageId (inclusive).
     void extend(const std::string& fileManagerId, size_t maxPageId) const;
+    void removePage(PageID pageId);
 };
 
 #endif //TOMDB_BUFFER_MANAGER_H

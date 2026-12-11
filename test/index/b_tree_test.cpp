@@ -1022,3 +1022,60 @@ TEST(BTreeRemoveTest, RightSiblingDonateToLeafNode) {
         ASSERT_EQ(btree.get(key), nullptr);
     }
 }
+
+TEST(BTreeRemoveTest, MergingWithRightSibling_NoParentUnderflow) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int capacity = LeafNode<int>::getKCapacity();
+    const int midPoint = capacity / 2;
+
+    // Split the root leaf first
+    for (int key = 0; key <= capacity; ++key) {
+        auto tuple = makeTuple(key);
+        ASSERT_TRUE(btree.insert(key, std::move(tuple)));
+    }
+
+    // remove the key from left child to trigger right sibling merges
+    for (int key = 0; key < midPoint; ++key) {
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
+    }
+}
+
+TEST(BTreeRemoveTest, MergingWithLeftSibling_NoParentUnderflow) {
+
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    // setup tuple
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int capacity = LeafNode<int>::getKCapacity();
+    const int midPoint = capacity / 2;
+
+    // Split the root leaf first
+    for (int key = 0; key <= capacity; ++key) {
+        auto tuple = makeTuple(key);
+        ASSERT_TRUE(btree.insert(key, std::move(tuple)));
+    }
+
+    // remove the key from right child to trigger left sibling merges
+    for (int key = midPoint + 2; key < capacity; ++key) {
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
+    }
+}
