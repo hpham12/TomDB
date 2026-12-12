@@ -46,11 +46,15 @@ public:
 
   void handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node);
 
-  void handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node);
+  void handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGuard &currentPage);
 
   PageID getLeftSibling(const std::unique_ptr<LeafNode<K>> &leaf);
 
   PageID getRightSibling(const std::unique_ptr<LeafNode<K>> &leaf);
+
+  PageID getLeftSibling(const std::unique_ptr<InnerNode<K>> &inner);
+
+  PageID getRightSibling(const std::unique_ptr<InnerNode<K>> &inner);
 };
 
 #include "b_tree.tpp"

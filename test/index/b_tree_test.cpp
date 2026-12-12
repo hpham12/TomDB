@@ -1052,7 +1052,6 @@ TEST(BTreeRemoveTest, MergingWithRightSibling_NoParentUnderflow) {
 }
 
 TEST(BTreeRemoveTest, MergingWithLeftSibling_NoParentUnderflow) {
-
     auto dataFilePath = generateRandomFilePath();
     auto indexFilePath = generateRandomFilePath();
     BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
@@ -1078,4 +1077,72 @@ TEST(BTreeRemoveTest, MergingWithLeftSibling_NoParentUnderflow) {
         ASSERT_TRUE(btree.remove(key));
         ASSERT_EQ(btree.get(key), nullptr);
     }
+}
+
+TEST(BTreeRemoveTest, LeftSiblingDonateToInnerNode) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int leafCapacity = LeafNode<int>::getKCapacity();
+    const int leafMidpoint = leafCapacity / 2;
+    const int innerCapacity = InnerNode<int>::getKCapacity();
+    const int innerMidpoint = innerCapacity / 2;
+
+    // Split the root and fill the right inner node to its minimum.
+    const int lastKey = leafCapacity + innerCapacity * leafMidpoint;
+    for (int key = 0; key <= lastKey; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    // Split the leftmost leaf so the left inner node has a child to spare.
+    const int extraKeys = leafCapacity - leafMidpoint + 1;
+    for (int key = -1; key >= -extraKeys; --key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    // The first two leaves under the right inner node are both at minimum occupancy.
+    // Deleting from the first merges them, so their parent borrows from the left inner node.
+    const int keyToRemove = (innerMidpoint + 1) * leafMidpoint;
+    ASSERT_TRUE(btree.remove(keyToRemove));
+    ASSERT_EQ(btree.get(keyToRemove), nullptr);
+    ASSERT_NE(btree.get(keyToRemove - 1), nullptr);
+    ASSERT_NE(btree.get(keyToRemove + leafMidpoint), nullptr);
+}
+
+TEST(BTreeRemoveTest, RightSiblingDonateToInnerNode) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int leafCapacity = LeafNode<int>::getKCapacity();
+    const int leafMidpoint = leafCapacity / 2;
+    const int innerCapacity = InnerNode<int>::getKCapacity();
+    const int innerMidpoint = innerCapacity / 2;
+
+    // Split the root, then split two more leaves so the right inner node can donate.
+    const int lastKey = leafCapacity + (innerCapacity + 1) * leafMidpoint;
+    for (int key = 0; key <= lastKey; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    // Deleting from the last leaf of the left inner node forces a merge and underflows its parent.
+    const int firstRightKey = (innerMidpoint + 1) * leafMidpoint;
+    const int keyToRemove = firstRightKey - 1;
+    ASSERT_TRUE(btree.remove(keyToRemove));
+    ASSERT_EQ(btree.get(keyToRemove), nullptr);
+    ASSERT_NE(btree.get(keyToRemove - 1), nullptr);
+    ASSERT_NE(btree.get(firstRightKey), nullptr);
 }
