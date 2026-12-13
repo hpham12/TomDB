@@ -218,6 +218,7 @@ bool BTree<K>::remove(K key) {
     if (!leafNode->remove(key)) {
         return false;
     }
+
     if (!leafNode->isRoot() && leafNode->isUnderFlow()) {
         handleUnderFlow(leafNode);
     } else {
@@ -356,9 +357,11 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
             if (left != nullptr && rootId == left->id) {
                 left->parentId = INVALID_PAGE_ID;
                 memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
+                leftPage.markDirty();
             } else {
                 node->parentId = INVALID_PAGE_ID;
-                memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
+                memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);\
+                currentPage.markDirty();
             }
             memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
             parentPage.markDirty();
@@ -505,12 +508,14 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
             // merge current node into its left sibling
             left->addKey(keyToPullFromParent);
             ++left->count;
+
             for (int i = 0; i < node->count; i++) {
                 left->addKey(node->keys[i]);
                 left->addChild(node->children[i], left->count);
                 ++left->count;
             }
-            left->addChild(node->children[node->count], left->count);
+
+            left->children[left->count] = node->children[node->count];
 
             for (int i = 0; i <= node->count; i++) {
                 // Fix the parent id of current node's children
@@ -543,13 +548,14 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
             // merge right node into its current node
             node->addKey(keyToPullFromParent);
             ++node->count;
+
             for (int i = 0; i < right->count; i++) {
                 node->addKey(right->keys[i]);
                 node->addChild(right->children[i], node->count);
                 ++node->count;
             }
 
-            node->addChild(right->children[right->count], node->count);
+            node->children[node->count] = right->children[right->count];
 
             for (int i = 0; i <= right->count; i++) {
                 // Fix the parent id of current node's children

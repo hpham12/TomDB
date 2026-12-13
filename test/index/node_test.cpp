@@ -186,6 +186,14 @@ TEST(InnerNodeTest, AddChildDoesNotIncreaseCount) {
     EXPECT_EQ(node.getCount(), 0);
 }
 
+TEST(InnerNodeTest, AddChildRejectsFullNode) {
+    InnerNode<int> node;
+    node.setCount(node.getKCapacity());
+    const PageID child{.fileManagerId = "test", .fileManagerPageId = 1};
+    EXPECT_THROW(node.addChild(child, 1), std::logic_error);
+    EXPECT_EQ(node.getCount(), node.getKCapacity());
+}
+
 TEST(LeafNodeTest, AddShiftsKeysAndRecordsTogether) {
     LeafNode<int> node;
     const Record low{.pageId = PageID{.fileManagerId = "test", .fileManagerPageId = 1}, .slotIndex = 0};

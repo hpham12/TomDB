@@ -37,6 +37,10 @@ bool InnerNode<K>::addChild(PageID child, int index) {
         throw std::out_of_range("index is out of range");
     }
 
+    if (count == kCapacity) {
+        throw std::logic_error("Cannot add child into a full node");
+    }
+
     if (index < kCapacity) {
         for (int i = count; i >= index; --i) {
             children[i + 1] = children[i];

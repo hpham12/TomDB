@@ -5,8 +5,10 @@
 - [x] **Fix B-tree page pinning.** Review the pinning logic so writes honor exclusive access. [B-tree implementation](../include/index/b_tree.tpp)
 - [x] **Audit generated code.** Review and clean up the node serializer, node deserializer, and JSON parser. [Node codec](../include/index/node_serializer.h) · [JSON parser](../src/query/json_handler.cpp)
 - [x] **Add B-tree updates.** Implement updates to existing records through the index. [B-tree implementation](../include/index/b_tree.tpp)
-- [ ] **Add B-tree deletion.** Implement deletion of individual records through the index. [B-tree implementation](../include/index/b_tree.tpp)
+- [x] **Add B-tree deletion.** Implement deletion of individual records through the index. [B-tree implementation](../include/index/b_tree.tpp)
 - [ ] **Add B-tree range queries.** Implement lookups over a range of keys. [B-tree implementation](../include/index/b_tree.tpp)
+- [ ] **Persist the B-tree root page ID.** Write `rootId` when the index is created or its root changes, and load it when reopening the index. [B-tree implementation](../include/index/b_tree.tpp)
+- [ ] **Free and clear the tuple when deleting a B-tree key.** `BTree::remove` leaves the referenced slot occupied and its payload in the data file. Call `Page::deleteTuple` to free the slot for reuse and clear the stored tuple bytes before removing the leaf entry. [B-tree implementation](../include/index/b_tree.tpp) · [Page implementation](../src/records/page.cpp)
 - [ ] **Support look up by specific field(s)**. This covers UPDATE, DELETE, and SELECT.
 - [ ] **Implement update/delete/range query**
 - [ ] **Support Automatic Key Generation**. Maintains a `nextKey` value and assign it to the tuple's id instead of relying on user input
