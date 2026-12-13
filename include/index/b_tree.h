@@ -23,6 +23,7 @@ class BTree {
 public:
   BTree(std::filesystem::path indexFilePath, std::string indexFileId,
     std::filesystem::path dataFilePath, std::string dataFileId);
+  ~BTree();
   bool insert(K key, std::unique_ptr<Tuple> value);
   bool remove(K key);
   std::unique_ptr<Tuple> get(K key);
@@ -43,6 +44,30 @@ public:
 
   // This method should only be used for root node
   void splitLeafNode(LeafNode<K> *childNode);
+
+  void handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node);
+
+  void handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGuard &currentPage);
+
+  PageID getLeftSibling(const std::unique_ptr<LeafNode<K>> &leaf) {
+    return getLeftSibling(*leaf);
+  }
+
+  PageID getRightSibling(const std::unique_ptr<LeafNode<K>> &leaf) {
+    return getRightSibling(*leaf);
+  }
+
+  PageID getLeftSibling(const std::unique_ptr<InnerNode<K>> &inner) {
+    return getLeftSibling(*inner);
+  }
+
+  PageID getRightSibling(const std::unique_ptr<InnerNode<K>> &inner) {
+    return getRightSibling(*inner);
+  }
+
+  PageID getLeftSibling(const Node &node);
+
+  PageID getRightSibling(const Node &node);
 };
 
 #include "b_tree.tpp"

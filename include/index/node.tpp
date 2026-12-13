@@ -33,13 +33,18 @@ int InnerNode<K>::addKey(K key) {
 
 template<class K>
 bool InnerNode<K>::addChild(PageID child, int index) {
-    if (count == kCapacity) {
-        std::cerr << "Cannot add addition child because node is full" << '\n';
-        return false;
+    if (index > kCapacity) {
+        throw std::out_of_range("index is out of range");
     }
 
-    for (int i = count; i >= index; --i) {
-        children[i + 1] = children[i];
+    if (count == kCapacity) {
+        throw std::logic_error("Cannot add child into a full node");
+    }
+
+    if (index < kCapacity) {
+        for (int i = count; i >= index; --i) {
+            children[i + 1] = children[i];
+        }
     }
 
     children[index] = child;
@@ -65,6 +70,64 @@ int InnerNode<K>::getKeyIndex(K key) const {
     }
 
     return low;
+}
+
+template<class K>
+bool InnerNode<K>::removeKey(int index) {
+    if (index < 0 || index >= count) {
+        throw std::out_of_range("Index out of range");
+    }
+
+    for (int i = index; i < count - 1; ++i) {
+        keys[i] = keys[i + 1];
+    }
+    return true;
+}
+
+template<class K>
+bool InnerNode<K>::removeChildPointer(int index) {
+    if (index < 0 || index > count) {
+        throw std::out_of_range("Index out of range");
+    }
+
+    for (int i = index; i < count; ++i) {
+        children[i] = children[i + 1];
+    }
+    return true;
+}
+
+template<class K>
+int InnerNode<K>::getChildPointerIndex(const PageID &child) const {
+    for (int i = 0; i <= count; i++) {
+        if (children[i] == child) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+template<class K>
+int InnerNode<K>::findKey(K key) const {
+    int low = 0;
+    int high = count - 1;
+
+    while (low <= high) {
+        int mid = (low + high) / 2;
+        K midKey = keys[mid];
+
+        if (midKey == key) {
+            return mid;
+        }
+
+        if (midKey < key) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+
+    return -1;
 }
 
 template<class K>
@@ -183,6 +246,21 @@ Record LeafNode<K>::getRecord(K key) const {
     }
 
     return INVALID_RECORD;
+}
+
+template<class K>
+bool LeafNode<K>::remove(K key) {
+    int index = findKey(key);
+    if (index == -1) {
+        return false;
+    }
+
+    for (int i = index; i < count - 1; ++i) {
+        keys[i] = keys[i + 1];
+        records[i] = records[i + 1];
+    }
+    count--;
+    return true;
 }
 
 #endif //TOMDB_NODE_TPP
