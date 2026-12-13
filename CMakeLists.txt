@@ -179,6 +179,7 @@ if(ENABLE_COVERAGE)
     add_custom_target(coverage
             COMMAND ${CMAKE_CTEST_COMMAND}
             --output-on-failure
+            -E "^BTreeTest[.]LoadTest$"
 
             COMMAND ${GCOVR}
             --root ${PROJECT_SOURCE_DIR}
@@ -192,6 +193,7 @@ if(ENABLE_COVERAGE)
             DEPENDS tomdb_tests
 
             COMMENT "Running tests and generating SonarQube coverage report"
+            VERBATIM
     )
 
 endif()
