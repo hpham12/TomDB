@@ -949,18 +949,18 @@ void BTree<K>::splitLeafNode(LeafNode<K> *node) {
 }
 
 template<class K>
-PageID BTree<K>::getLeftSibling(const std::unique_ptr<LeafNode<K>> &leaf) {
-    if (leaf->isRoot()) {
+PageID BTree<K>::getLeftSibling(const Node &node) {
+    if (node.isRoot()) {
         return INVALID_PAGE_ID;
     }
 
-    PageID parentId = leaf->parentId;
+    PageID parentId = node.parentId;
     auto parentPage = bufferManager->pinPage(parentId, SHARED);
 
     std::span<const char> parentBytes(parentPage->pageData.get(), PAGE_SIZE);
     auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
 
-    auto childPointerIndex = parentNode.getChildPointerIndex(leaf->id);
+    auto childPointerIndex = parentNode.getChildPointerIndex(node.id);
     if (childPointerIndex <= 0) {
         return INVALID_PAGE_ID;
     }
@@ -969,60 +969,18 @@ PageID BTree<K>::getLeftSibling(const std::unique_ptr<LeafNode<K>> &leaf) {
 }
 
 template<class K>
-PageID BTree<K>::getRightSibling(const std::unique_ptr<LeafNode<K>> &leaf) {
-    if (leaf->isRoot()) {
+PageID BTree<K>::getRightSibling(const Node &node) {
+    if (node.isRoot()) {
         return INVALID_PAGE_ID;
     }
 
-    PageID parentId = leaf->parentId;
+    PageID parentId = node.parentId;
     auto parentPage = bufferManager->pinPage(parentId, SHARED);
 
     std::span<const char> parentBytes(parentPage->pageData.get(), PAGE_SIZE);
     auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
 
-    auto childPointerIndex = parentNode.getChildPointerIndex(leaf->id);
-    if (childPointerIndex < 0 || childPointerIndex == parentNode.count) {
-        return INVALID_PAGE_ID;
-    }
-
-    return parentNode.children[childPointerIndex + 1];
-}
-
-// TODO: coalesce the 2 getLeftSibling methods into 1
-template<class K>
-PageID BTree<K>::getLeftSibling(const std::unique_ptr<InnerNode<K>> &inner) {
-    if (inner->isRoot()) {
-        return INVALID_PAGE_ID;
-    }
-
-    PageID parentId = inner->parentId;
-    auto parentPage = bufferManager->pinPage(parentId, SHARED);
-
-    std::span<const char> parentBytes(parentPage->pageData.get(), PAGE_SIZE);
-    auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
-
-    auto childPointerIndex = parentNode.getChildPointerIndex(inner->id);
-    if (childPointerIndex <= 0) {
-        return INVALID_PAGE_ID;
-    }
-
-    return parentNode.children[childPointerIndex - 1];
-}
-
-// TODO: coalesce the 2 getRightSibling methods into 1
-template<class K>
-PageID BTree<K>::getRightSibling(const std::unique_ptr<InnerNode<K>> &inner) {
-    if (inner->isRoot()) {
-        return INVALID_PAGE_ID;
-    }
-
-    PageID parentId = inner->parentId;
-    auto parentPage = bufferManager->pinPage(parentId, SHARED);
-
-    std::span<const char> parentBytes(parentPage->pageData.get(), PAGE_SIZE);
-    auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
-
-    auto childPointerIndex = parentNode.getChildPointerIndex(inner->id);
+    auto childPointerIndex = parentNode.getChildPointerIndex(node.id);
     if (childPointerIndex < 0 || childPointerIndex == parentNode.count) {
         return INVALID_PAGE_ID;
     }
