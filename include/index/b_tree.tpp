@@ -209,6 +209,7 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
 
 template<typename K>
 bool BTree<K>::remove(K key) {
+    std::cout << key << std::endl;
     auto const leafNode = findLeafNode(key);
 
     if (!leafNode->containsKey(key)) {
@@ -264,6 +265,8 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
         right = std::make_unique<LeafNode<K>>(rightSibling);
     }
 
+    assert(left != nullptr || right != nullptr);
+
     if (left != nullptr && left->canDonate()) {
         // move from left sibling
         auto keyToMove = left->keys[left->count - 1];
@@ -287,11 +290,11 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
         auto keyToMove = right->keys[0];
         auto recordToMove = right->records[0];
         node->add(keyToMove, recordToMove);
-        --right->count;
+        right->remove(keyToMove);
 
         // update separator key
         auto childPointerIndx = parentNode.getChildPointerIndex(right->getId());
-        parentNode.keys[childPointerIndx] = keyToMove;
+        parentNode.keys[childPointerIndx - 1] = keyToMove;
 
         memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
         memcpy(rightPage->pageData.get(), NodeSerializer<K>::serialize(*right).data(), PAGE_SIZE);
@@ -346,9 +349,31 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
         }
 
         --parentNode.count;
+
+        if (parentNode.isRoot() && parentNode.count == 0) {
+            // promote the only child to be new root, then remove parentNode
+            rootId = parentNode.children[0];
+            bufferManager->removePage(parentNode.id);
+            if (left != nullptr && rootId == left->id) {
+                left->parentId = INVALID_PAGE_ID;
+                memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
+            } else {
+                node->parentId = INVALID_PAGE_ID;
+                memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
+            }
+            memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
+            parentPage.markDirty();
+            return;
+        }
+
         memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
         parentPage.markDirty();
+
         if (!parentNode.isRoot() && parentNode.isUnderFlow()) {
+            // reset guards to avoid deadlock
+            currentPage = PageGuard{};
+            leftPage = PageGuard{};
+            rightPage = PageGuard{};
             handleUnderFlow(std::make_unique<InnerNode<K>>(parentNode), parentPage);
         }
     }
@@ -384,6 +409,8 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
         auto rightSibling = NodeSerializer<K>::deserializeInner(rightBytes);
         right = std::make_unique<InnerNode<K>>(rightSibling);
     }
+
+    assert(left != nullptr || right != nullptr);
 
     if (left != nullptr && left->canDonate()) {
         // donate right-most child pointer from left to front of node
@@ -426,8 +453,9 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
         // push left-most key from right up to parent
         K rightKeyToPushUp = right->keys[0];
         parentNode.keys[currentNodePointerIndx] = rightKeyToPushUp;
+        right->removeKey(0);
 
-        // increase node's count and decrease left's count
+        // increase node's count and decrease right's count
         ++node->count;
         --right->count;
 
@@ -437,20 +465,117 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
         memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
 
         currentPage.markDirty();
-        leftPage.markDirty();
+        rightPage.markDirty();
         parentPage.markDirty();
     } else {
-        // merge
+        // merge with sibling, left-oriented
         if (left != nullptr) {
+            // find key to pull down from parent
+            auto currentNodePointerIndx = parentNode.getChildPointerIndex(node->getId());
+            K keyToPullFromParent = parentNode.keys[currentNodePointerIndx - 1];
+            parentNode.removeKey(currentNodePointerIndx - 1);
 
+            // merge current node into its left sibling
+            left->addKey(keyToPullFromParent);
+            ++left->count;
+            for (int i = 0; i < node->count; i++) {
+                left->addKey(node->keys[i]);
+                left->addChild(node->children[i], left->count);
+                ++left->count;
+            }
+            left->addChild(node->children[node->count], left->count);
+
+            for (int i = 0; i <= node->count; i++) {
+                // Fix the parent id of current node's children
+                auto childPage = bufferManager->pinPage(node->children[i], EXCLUSIVE);
+                std::span<const char> bytes(childPage->pageData.get(), PAGE_SIZE);
+                if (node->level > 1) {
+                    auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
+                    innerNode.parentId = left->id;
+                    memcpy(childPage->pageData.get(), NodeSerializer<K>::serialize(innerNode).data(), PAGE_SIZE);
+                } else {
+                    auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
+                    leafNode.parentId = left->id;
+                    memcpy(childPage->pageData.get(), NodeSerializer<K>::serialize(leafNode).data(), PAGE_SIZE);
+                }
+                childPage.markDirty();
+            }
+
+            // delete parent current node child pointer
+            parentNode.removeChildPointer(currentNodePointerIndx);
+
+            // persist the change
+            memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
+            leftPage.markDirty();
         } else {
+            // find key to pull down from parent
+            auto currentNodePointerIndx = parentNode.getChildPointerIndex(node->getId());
+            K keyToPullFromParent = parentNode.keys[currentNodePointerIndx];
+            parentNode.removeKey(currentNodePointerIndx);
 
+            // merge right node into its current node
+            node->addKey(keyToPullFromParent);
+            ++node->count;
+            for (int i = 0; i < right->count; i++) {
+                node->addKey(right->keys[i]);
+                node->addChild(right->children[i], node->count);
+                ++node->count;
+            }
+
+            node->addChild(right->children[right->count], node->count);
+
+            for (int i = 0; i <= right->count; i++) {
+                // Fix the parent id of current node's children
+                auto childPage = bufferManager->pinPage(right->children[i], EXCLUSIVE);
+                std::span<const char> bytes(childPage->pageData.get(), PAGE_SIZE);
+                if (node->level > 1) {
+                    auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
+                    innerNode.parentId = node->id;
+                    memcpy(childPage->pageData.get(), NodeSerializer<K>::serialize(innerNode).data(), PAGE_SIZE);
+                } else {
+                    auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
+                    leafNode.parentId = node->id;
+                    memcpy(childPage->pageData.get(), NodeSerializer<K>::serialize(leafNode).data(), PAGE_SIZE);
+                }
+                childPage.markDirty();
+            }
+
+            // delete parent right node child pointer
+            parentNode.removeChildPointer(currentNodePointerIndx + 1);
+
+            // persist the change
+            memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
+            currentPage.markDirty();
+        }
+
+        --parentNode.count;
+
+        if (parentNode.isRoot() && parentNode.count == 0) {
+            // promote the only child to be new root, then remove parentNode
+            rootId = parentNode.children[0];
+            bufferManager->removePage(parentNode.id);
+            if (left != nullptr && rootId == left->id) {
+                left->parentId = INVALID_PAGE_ID;
+                memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
+            } else {
+                node->parentId = INVALID_PAGE_ID;
+                memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
+            }
+            return;
+        }
+
+        memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
+        parentPage.markDirty();
+
+        if (!parentNode.isRoot() && parentNode.isUnderFlow()) {
+            // reset guards to avoid deadlock
+            currentPage = PageGuard{};
+            leftPage = PageGuard{};
+            rightPage = PageGuard{};
+            handleUnderFlow(std::make_unique<InnerNode<K>>(parentNode), parentPage);
         }
     }
-
-    // if parent is not root and underflow, recursively call handleUnderFlow for it
 }
-
 
 template<typename K>
 std::unique_ptr<Tuple> BTree<K>::get(K key) {
@@ -803,7 +928,7 @@ PageID BTree<K>::getLeftSibling(const std::unique_ptr<LeafNode<K>> &leaf) {
     auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
 
     auto childPointerIndex = parentNode.getChildPointerIndex(leaf->id);
-    if (childPointerIndex == 0) {
+    if (childPointerIndex <= 0) {
         return INVALID_PAGE_ID;
     }
 
@@ -823,7 +948,7 @@ PageID BTree<K>::getRightSibling(const std::unique_ptr<LeafNode<K>> &leaf) {
     auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
 
     auto childPointerIndex = parentNode.getChildPointerIndex(leaf->id);
-    if (childPointerIndex == parentNode.count) {
+    if (childPointerIndex < 0 || childPointerIndex == parentNode.count) {
         return INVALID_PAGE_ID;
     }
 
@@ -844,7 +969,7 @@ PageID BTree<K>::getLeftSibling(const std::unique_ptr<InnerNode<K>> &inner) {
     auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
 
     auto childPointerIndex = parentNode.getChildPointerIndex(inner->id);
-    if (childPointerIndex == 0) {
+    if (childPointerIndex <= 0) {
         return INVALID_PAGE_ID;
     }
 
@@ -865,7 +990,7 @@ PageID BTree<K>::getRightSibling(const std::unique_ptr<InnerNode<K>> &inner) {
     auto parentNode = NodeSerializer<K>::deserializeInner(parentBytes);
 
     auto childPointerIndex = parentNode.getChildPointerIndex(inner->id);
-    if (childPointerIndex == parentNode.count) {
+    if (childPointerIndex < 0 || childPointerIndex == parentNode.count) {
         return INVALID_PAGE_ID;
     }
 

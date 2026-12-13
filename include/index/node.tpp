@@ -33,13 +33,14 @@ int InnerNode<K>::addKey(K key) {
 
 template<class K>
 bool InnerNode<K>::addChild(PageID child, int index) {
-    if (count == kCapacity) {
-        std::cerr << "Cannot add addition child because node is full" << '\n';
-        return false;
+    if (index > kCapacity) {
+        throw std::out_of_range("index is out of range");
     }
 
-    for (int i = count; i >= index; --i) {
-        children[i + 1] = children[i];
+    if (index < kCapacity) {
+        for (int i = count; i >= index; --i) {
+            children[i + 1] = children[i];
+        }
     }
 
     children[index] = child;
@@ -85,7 +86,7 @@ bool InnerNode<K>::removeChildPointer(int index) {
         throw std::out_of_range("Index out of range");
     }
 
-    for (int i = index; i < count - 1; ++i) {
+    for (int i = index; i < count; ++i) {
         children[i] = children[i + 1];
     }
     return true;

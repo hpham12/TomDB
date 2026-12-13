@@ -15,6 +15,7 @@
 - [ ] **Refactor field and tuple serialization.** Define byte order for both encoding and decoding so the format works across little-endian and big-endian systems. [Fields and tuples](design/records/fields-and-tuples.md)
 - [ ] **Audit memory ownership.**
 - [ ] **Support addition data types.** Add support for: array, boolean
+- [ ] **Investigate eager flushing performance.** Measure the cost of flushing the index and data pages on every B-tree insert. Evaluate lazy writeback and account for dirty pages still cached at shutdown. [Buffer manager](design/buffer/buffer-manager.md)
 - [ ] **Evaluate direct I/O.** Investigate bypassing the kernel's page cache to avoid caching the same pages in both the OS and the buffer pool. Measure the performance impact and account for platform support and I/O alignment requirements. [Buffer manager](design/buffer/buffer-manager.md)
 - [ ] **Efficient space utilization.** How to save space by not persisting file name for each node?
 - [ ] **Handling concurrency.**

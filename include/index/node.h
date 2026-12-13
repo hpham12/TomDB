@@ -128,7 +128,7 @@ public:
      * @param key the key to remove
      * @return <code>true</code> if remove successfully, <code>false</code> otherwise
      */
-    [[nodiscard]] bool remove(K key);
+    bool remove(K key);
 
     [[nodiscard]] bool canDonate() const {
         return count > minCapacity;

@@ -15,6 +15,7 @@ std::unique_ptr<Tuple> Tuple::clone() const {
     return copy;
 }
 
+// TODO: Check for name uniqueness
 void Tuple::addField(std::unique_ptr<Field> field) {
     fields.push_back(field->clone());
 }

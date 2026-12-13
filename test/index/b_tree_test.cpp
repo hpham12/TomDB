@@ -1146,3 +1146,263 @@ TEST(BTreeRemoveTest, RightSiblingDonateToInnerNode) {
     ASSERT_NE(btree.get(keyToRemove - 1), nullptr);
     ASSERT_NE(btree.get(firstRightKey), nullptr);
 }
+
+TEST(BTreeRemoveTest, MergeInnerNodeIntoLeftSibling) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+    const auto firstLeafId = btree.getRootId();
+
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int leafCapacity = LeafNode<int>::getKCapacity();
+    const int leafMidpoint = leafCapacity / 2;
+    const int innerCapacity = InnerNode<int>::getKCapacity();
+    const int innerMidpoint = innerCapacity / 2;
+
+    // Grow the root to three inner children and fill the rightmost to minimum occupancy.
+    const int lastKey = leafCapacity + (innerCapacity + innerMidpoint + 1) * leafMidpoint;
+    for (int key = 0; key <= lastKey; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    FileManager file(indexFilePath);
+    auto loadInner = [&file](const PageID &id) {
+        auto page = file.load(id.fileManagerPageId);
+        return std::unique_ptr<InnerNode<int>>(
+            new InnerNode<int>(NodeSerializer<int>::deserializeInner({page->pageData.get(), PAGE_SIZE})));
+    };
+    const auto rootId = btree.getRootId();
+    ASSERT_EQ(loadInner(rootId)->getCount(), 2);
+    auto firstLeafPage = file.load(firstLeafId.fileManagerPageId);
+    auto firstLeaf = NodeSerializer<int>::deserializeLeaf({firstLeafPage->pageData.get(), PAGE_SIZE});
+    auto leftmost = loadInner(firstLeaf.getParentId());
+    const auto middleId = btree.getRightSibling(leftmost);
+    ASSERT_NE(middleId, INVALID_PAGE_ID);
+    auto middle = loadInner(middleId);
+
+    // A leaf merge underflows the rightmost inner node, which merges into the middle child.
+    const int keyToRemove = 2 * (innerMidpoint + 1) * leafMidpoint;
+    ASSERT_TRUE(btree.remove(keyToRemove));
+    ASSERT_EQ(btree.get(keyToRemove), nullptr);
+    ASSERT_NE(btree.get(keyToRemove - 1), nullptr);
+    ASSERT_NE(btree.get(keyToRemove + leafMidpoint), nullptr);
+
+    // The same root still has two children and one separator.
+    EXPECT_EQ(btree.getRootId(), rootId);
+    EXPECT_EQ(btree.getRightSibling(leftmost), middleId);
+    EXPECT_EQ(btree.getRightSibling(middle), INVALID_PAGE_ID);
+}
+
+TEST(BTreeRemoveTest, MergeRightSiblingIntoInnerNode) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+    const auto firstLeafId = btree.getRootId();
+
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int leafCapacity = LeafNode<int>::getKCapacity();
+    const int leafMidpoint = leafCapacity / 2;
+    const int innerCapacity = InnerNode<int>::getKCapacity();
+    const int innerMidpoint = innerCapacity / 2;
+
+    // Grow the root to three inner children so it keeps a separator after the merge.
+    const int lastKey = leafCapacity + (innerCapacity + innerMidpoint + 1) * leafMidpoint;
+    for (int key = 0; key <= lastKey; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    FileManager file(indexFilePath);
+    auto loadInner = [&file](const PageID &id) {
+        auto page = file.load(id.fileManagerPageId);
+        return std::unique_ptr<InnerNode<int>>(
+            new InnerNode<int>(NodeSerializer<int>::deserializeInner({page->pageData.get(), PAGE_SIZE})));
+    };
+    const auto rootId = btree.getRootId();
+    ASSERT_EQ(loadInner(rootId)->getCount(), 2);
+    auto firstLeafPage = file.load(firstLeafId.fileManagerPageId);
+    auto firstLeaf = NodeSerializer<int>::deserializeLeaf({firstLeafPage->pageData.get(), PAGE_SIZE});
+    auto leftmost = loadInner(firstLeaf.getParentId());
+    const auto middleId = btree.getRightSibling(leftmost);
+    ASSERT_NE(middleId, INVALID_PAGE_ID);
+    const auto rightmostId = btree.getRightSibling(loadInner(middleId));
+    ASSERT_NE(rightmostId, INVALID_PAGE_ID);
+    auto rightmost = loadInner(rightmostId);
+
+    // A leaf merge underflows the leftmost inner node, which absorbs the middle child.
+    const int firstMiddleKey = (innerMidpoint + 1) * leafMidpoint;
+    const int keyToRemove = firstMiddleKey - 1;
+    ASSERT_TRUE(btree.remove(keyToRemove));
+
+    // The same root still points to the merged child and the original rightmost child.
+    EXPECT_EQ(btree.getRootId(), rootId);
+    EXPECT_EQ(btree.getRightSibling(leftmost), rightmostId);
+    EXPECT_EQ(btree.getRightSibling(rightmost), INVALID_PAGE_ID);
+    EXPECT_EQ(btree.get(keyToRemove), nullptr);
+    EXPECT_NE(btree.get(keyToRemove - 1), nullptr);
+    EXPECT_NE(btree.get(firstMiddleKey), nullptr);
+    EXPECT_NE(btree.get(lastKey), nullptr);
+}
+
+TEST(BTreeRemoveTest, PromoteOnlyChildToRootAfterMerge) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    auto makeTuple = [](int key) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "value"));
+        return tuple;
+    };
+
+    const int leafCapacity = LeafNode<int>::getKCapacity();
+    const int leafMidpoint = leafCapacity / 2;
+    const int innerCapacity = InnerNode<int>::getKCapacity();
+    const int innerMidpoint = innerCapacity / 2;
+
+    // Split the leaf root and save the inner node that will be promoted back to root.
+    for (int key = 0; key <= leafCapacity; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+    const auto expectedRootId = btree.getRootId();
+
+    // Split the inner root and bring its right child to minimum occupancy.
+    const int lastKey = leafCapacity + innerCapacity * leafMidpoint;
+    for (int key = leafCapacity + 1; key <= lastKey; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+    ASSERT_NE(btree.getRootId(), expectedRootId);
+
+    // A leaf merge underflows the left inner child, which absorbs the right child.
+    const int firstRightKey = (innerMidpoint + 1) * leafMidpoint;
+    const int keyToRemove = firstRightKey - 1;
+    ASSERT_TRUE(btree.remove(keyToRemove));
+
+    EXPECT_EQ(btree.getRootId(), expectedRootId);
+    EXPECT_EQ(btree.get(keyToRemove), nullptr);
+    EXPECT_NE(btree.get(keyToRemove - 1), nullptr);
+    EXPECT_NE(btree.get(firstRightKey), nullptr);
+}
+
+void e2eTest(int numRecords) {
+    auto dataFilePath = generateRandomFilePath();
+    auto indexFilePath = generateRandomFilePath();
+    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+    auto makeTuple = [](int key, bool updated = false) {
+        auto tuple = std::make_unique<Tuple>();
+        tuple->addField(std::make_unique<Field>(key, "id"));
+        tuple->addField(std::make_unique<Field>(1, "randomInt"));
+        tuple->addField(std::make_unique<Field>(1.2f, "randomFloat"));
+        tuple->addField(std::make_unique<Field>("Hello World", "randomString"));
+
+        if (updated) {
+            tuple->addField(std::make_unique<Field>("I love C++!", "anotherRandomString"));
+        }
+        return tuple;
+    };
+
+    // insert
+    std::cout << "Insert phase" << '\n';
+
+    for (int key = 0; key <= numRecords; ++key) {
+        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    }
+
+    // update
+    std::cout << "Update phase" << '\n';
+
+    for (int key = 0; key <= numRecords; ++key) {
+        if (key % 5 == 0) {
+            ASSERT_TRUE(btree.update(key, makeTuple(key, true)));
+        }
+    }
+
+    // query
+    std::cout << "Query phase" << '\n';
+
+    for (int key = 0; key <= numRecords; ++key) {
+        auto resultTuple = btree.get(key);
+        EXPECT_NE(resultTuple, nullptr);
+
+        if (key % 5 == 0) {
+            EXPECT_EQ(resultTuple->getFieldCount(), 5);
+        } else {
+            EXPECT_EQ(resultTuple->getFieldCount(), 4);
+        }
+
+        auto field0 = resultTuple->getField(0);
+        EXPECT_EQ(field0->name, "id");
+        EXPECT_EQ(field0->type, FieldType::INTEGER);
+        EXPECT_EQ(field0->size, sizeof(int));
+        EXPECT_EQ(*reinterpret_cast<int*>(field0->value.get()), key);
+
+        auto field1 = resultTuple->getField(1);
+        EXPECT_EQ(field1->name, "randomInt");
+        EXPECT_EQ(field1->type, FieldType::INTEGER);
+        EXPECT_EQ(field1->size, sizeof(int));
+        EXPECT_EQ(*reinterpret_cast<int*>(field1->value.get()), 1);
+
+        auto field2 = resultTuple->getField(2);
+        EXPECT_EQ(field2->name, "randomFloat");
+        EXPECT_EQ(field2->type, FieldType::FLOAT);
+        EXPECT_EQ(field2->size, sizeof(float));
+        EXPECT_FLOAT_EQ(*reinterpret_cast<float*>(field2->value.get()), 1.2f);
+
+        auto field3 = resultTuple->getField(3);
+        EXPECT_EQ(field3->name, "randomString");
+        EXPECT_EQ(field3->type, FieldType::STRING);
+        EXPECT_EQ(field3->size, 11);
+        EXPECT_STREQ(field3->value.get(), "Hello World");
+
+        if (key % 5 == 0) {
+            auto field4 = resultTuple->getField(4);
+            EXPECT_EQ(field4->name, "anotherRandomString");
+            EXPECT_EQ(field4->type, FieldType::STRING);
+            EXPECT_EQ(field4->size, 11);
+            EXPECT_STREQ(field4->value.get(), "I love C++!");
+        }
+    }
+
+    // delete (out-of-order)
+    std::cout << "Delete phase" << '\n';
+
+    int quarter = numRecords/4;
+
+    for (int key = 0; key < quarter; ++key) {
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
+    }
+
+    for (int key = (quarter * 2) - 1; key >= quarter; --key) {
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
+    }
+
+    for (int key = numRecords - 1; key >= quarter * 3; --key) {
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
+    }
+
+    for (int key = quarter * 2; key < quarter * 3; ++key) {
+        ASSERT_TRUE(btree.remove(key));
+        ASSERT_EQ(btree.get(key), nullptr);
+    }
+}
+
+TEST(BTreeTest, E2ETest) {
+    e2eTest(100000);
+}
+
+TEST(BTreeTest, LoadTest) {
+    e2eTest(2000000);
+}
