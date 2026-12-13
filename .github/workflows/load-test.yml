@@ -10,7 +10,7 @@ permissions:
 jobs:
   btree-load:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     container:
       image: hpham99/tomdb:latest
     steps:
