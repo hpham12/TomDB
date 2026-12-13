@@ -180,3 +180,16 @@ void BufferManager::extend(const std::string& fileManagerId, size_t maxPageId) c
 void BufferManager::removePage(PageID pageId) {
     // TODO: Implement
 }
+
+void BufferManager::flushAllPages() {
+    // flush all pages in buffer, including pinned pages
+    for (auto & it : pageToFrameMapping) {
+        auto page = it.first;
+        auto frameId = it.second;
+        const auto &frame = bufferPool.at(frameId);
+        if (frame->isDirty) {
+            flushPage(page);
+        }
+    }
+}
+

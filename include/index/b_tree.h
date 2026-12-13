@@ -23,6 +23,7 @@ class BTree {
 public:
   BTree(std::filesystem::path indexFilePath, std::string indexFileId,
     std::filesystem::path dataFilePath, std::string dataFileId);
+  ~BTree();
   bool insert(K key, std::unique_ptr<Tuple> value);
   bool remove(K key);
   std::unique_ptr<Tuple> get(K key);
