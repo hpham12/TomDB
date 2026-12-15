@@ -26,7 +26,7 @@ protected:
 
 using MetadataConstructorTest = MetadataTest;
 using MetadataSerializeTest = MetadataTest;
-using MetadataAddDocumentTest = MetadataTest;
+using MetadataAddCollectionTest = MetadataTest;
 
 TEST_F(MetadataConstructorTest, CreatesMissingFile) {
     ASSERT_FALSE(std::filesystem::exists(path));
@@ -35,7 +35,7 @@ TEST_F(MetadataConstructorTest, CreatesMissingFile) {
 
     ASSERT_TRUE(std::filesystem::is_regular_file(path));
     EXPECT_EQ(std::filesystem::file_size(path), 0u);
-    EXPECT_FALSE(metadata.containsDocument("users"));
+    EXPECT_FALSE(metadata.containsCollection("users"));
 }
 
 TEST_F(MetadataConstructorTest, OpensExistingEmptyFile) {
@@ -44,11 +44,11 @@ TEST_F(MetadataConstructorTest, OpensExistingEmptyFile) {
 
     Metadata metadata(rootPath, fileName);
 
-    EXPECT_FALSE(metadata.containsDocument("users"));
+    EXPECT_FALSE(metadata.containsCollection("users"));
     EXPECT_EQ(std::filesystem::file_size(path), 0u);
 }
 
-TEST_F(MetadataConstructorTest, LoadsDocumentsFromExistingFile) { {
+TEST_F(MetadataConstructorTest, LoadsCollectionsFromExistingFile) { {
         // Encode the fixture directly so this test does not depend on serialize().
         std::ofstream output(path, std::ios::binary);
         const std::uint16_t count = 2;
@@ -61,9 +61,9 @@ TEST_F(MetadataConstructorTest, LoadsDocumentsFromExistingFile) { {
 
     Metadata metadata(rootPath, fileName);
 
-    EXPECT_TRUE(metadata.containsDocument("users"));
-    EXPECT_TRUE(metadata.containsDocument("orders"));
-    EXPECT_FALSE(metadata.containsDocument("missing"));
+    EXPECT_TRUE(metadata.containsCollection("users"));
+    EXPECT_TRUE(metadata.containsCollection("orders"));
+    EXPECT_FALSE(metadata.containsCollection("missing"));
 
     EXPECT_EQ(metadata.getIndex("missing"), nullptr);
     EXPECT_NE(metadata.getIndex("users"), nullptr);
@@ -71,7 +71,7 @@ TEST_F(MetadataConstructorTest, LoadsDocumentsFromExistingFile) { {
 
 }
 
-TEST_F(MetadataSerializeTest, WritesZeroDocumentCountForEmptyMetadata) {
+TEST_F(MetadataSerializeTest, WritesZeroCollectionCountForEmptyMetadata) {
     Metadata metadata(rootPath, fileName);
 
     const auto bytes = metadata.serialize();
@@ -81,7 +81,7 @@ TEST_F(MetadataSerializeTest, WritesZeroDocumentCountForEmptyMetadata) {
     EXPECT_EQ(count, 0U);
 }
 
-TEST_F(MetadataSerializeTest, WritesLengthAndNameForEachDocument) {
+TEST_F(MetadataSerializeTest, WritesLengthAndNameForEachCollection) {
     Metadata metadata(rootPath, fileName);
     const std::uint16_t expectedCount = 2;
     std::array<char, sizeof(expectedCount) + 13> input{};
@@ -90,8 +90,8 @@ TEST_F(MetadataSerializeTest, WritesLengthAndNameForEachDocument) {
     std::memcpy(input.data(), &expectedCount, sizeof(expectedCount));
     std::memcpy(input.data() + sizeof(expectedCount), usersFirst.data(), usersFirst.size());
     metadata.deserialize(input);
-    ASSERT_TRUE(metadata.containsDocument("users"));
-    ASSERT_TRUE(metadata.containsDocument("orders"));
+    ASSERT_TRUE(metadata.containsCollection("users"));
+    ASSERT_TRUE(metadata.containsCollection("orders"));
 
     const auto bytes = metadata.serialize();
 
@@ -99,52 +99,52 @@ TEST_F(MetadataSerializeTest, WritesLengthAndNameForEachDocument) {
     std::memcpy(&count, bytes.data(), sizeof(count));
     EXPECT_EQ(count, expectedCount);
 
-    // The document set does not guarantee iteration order.
+    // The collection set does not guarantee iteration order.
     const std::string_view payload(bytes.data() + sizeof(count), usersFirst.size());
     EXPECT_TRUE(payload == usersFirst || payload == ordersFirst)
-            << "Expected each document name to be preceded by its byte length";
+            << "Expected each collection name to be preceded by its byte length";
 }
 
-TEST_F(MetadataAddDocumentTest, AddsNewDocument) {
+TEST_F(MetadataAddCollectionTest, AddsNewCollection) {
     Metadata metadata(rootPath, fileName);
 
-    EXPECT_FALSE(metadata.containsDocument("users"));
-    EXPECT_TRUE(metadata.addDocument("users"));
-    EXPECT_TRUE(metadata.containsDocument("users"));
+    EXPECT_FALSE(metadata.containsCollection("users"));
+    EXPECT_TRUE(metadata.addCollection("users"));
+    EXPECT_TRUE(metadata.containsCollection("users"));
 }
 
-TEST_F(MetadataAddDocumentTest, RejectsEmptyName) {
+TEST_F(MetadataAddCollectionTest, RejectsEmptyName) {
     Metadata metadata(rootPath, fileName);
 
-    EXPECT_FALSE(metadata.addDocument(""));
-    EXPECT_FALSE(metadata.containsDocument(""));
+    EXPECT_FALSE(metadata.addCollection(""));
+    EXPECT_FALSE(metadata.containsCollection(""));
 }
 
-TEST_F(MetadataAddDocumentTest, EnforcesNameLengthLimit) {
+TEST_F(MetadataAddCollectionTest, EnforcesNameLengthLimit) {
     Metadata metadata(rootPath, fileName);
     const std::string maxLengthName(MAX_FILE_NAME_SIZE, 'a');
     const std::string tooLongName(MAX_FILE_NAME_SIZE + 1, 'a');
 
-    EXPECT_TRUE(metadata.addDocument(maxLengthName));
-    EXPECT_TRUE(metadata.containsDocument(maxLengthName));
-    EXPECT_FALSE(metadata.addDocument(tooLongName));
-    EXPECT_FALSE(metadata.containsDocument(tooLongName));
+    EXPECT_TRUE(metadata.addCollection(maxLengthName));
+    EXPECT_TRUE(metadata.containsCollection(maxLengthName));
+    EXPECT_FALSE(metadata.addCollection(tooLongName));
+    EXPECT_FALSE(metadata.containsCollection(tooLongName));
 }
 
-TEST_F(MetadataAddDocumentTest, AddingSameNameTwiceStoresOneDocument) {
+TEST_F(MetadataAddCollectionTest, AddingSameNameTwiceStoresOneCollection) {
     Metadata metadata(rootPath, fileName);
 
-    ASSERT_TRUE(metadata.addDocument("users"));
-    EXPECT_FALSE(metadata.addDocument("users"));
+    ASSERT_TRUE(metadata.addCollection("users"));
+    EXPECT_FALSE(metadata.addCollection("users"));
 }
 
 using MetadataFlushTest = MetadataTest;
 
-TEST_F(MetadataFlushTest, PersistChangesInDocuments) {
+TEST_F(MetadataFlushTest, PersistChangesInCollections) {
     Metadata metadata(rootPath, fileName);
     ASSERT_EQ(std::filesystem::file_size(path), 0u);
-    ASSERT_TRUE(metadata.addDocument("users"));
-    ASSERT_TRUE(metadata.addDocument("orders"));
+    ASSERT_TRUE(metadata.addCollection("users"));
+    ASSERT_TRUE(metadata.addCollection("orders"));
 
     metadata.flush();
 
@@ -160,32 +160,32 @@ TEST_F(MetadataFlushTest, PersistChangesInDocuments) {
     EXPECT_TRUE(records == "\x05users\x06orders" || records == "\x06orders\x05users");
 }
 
-using MetadataRemoveDocumentTest = MetadataTest;
+using MetadataRemoveCollectionTest = MetadataTest;
 
-TEST_F(MetadataRemoveDocumentTest, RemovesExistingDocument) {
+TEST_F(MetadataRemoveCollectionTest, RemovesExistingCollection) {
     Metadata metadata(rootPath, fileName);
-    ASSERT_TRUE(metadata.addDocument("users"));
-    ASSERT_TRUE(metadata.addDocument("orders"));
+    ASSERT_TRUE(metadata.addCollection("users"));
+    ASSERT_TRUE(metadata.addCollection("orders"));
 
-    EXPECT_TRUE(metadata.removeDocument("users"));
-    EXPECT_FALSE(metadata.containsDocument("users"));
-    EXPECT_TRUE(metadata.containsDocument("orders"));
-    EXPECT_FALSE(metadata.removeDocument("users"));
+    EXPECT_TRUE(metadata.removeCollection("users"));
+    EXPECT_FALSE(metadata.containsCollection("users"));
+    EXPECT_TRUE(metadata.containsCollection("orders"));
+    EXPECT_FALSE(metadata.removeCollection("users"));
 }
 
-TEST_F(MetadataRemoveDocumentTest, ReturnsFalseForMissingDocument) {
+TEST_F(MetadataRemoveCollectionTest, ReturnsFalseForMissingCollection) {
     Metadata metadata(rootPath, fileName);
-    ASSERT_TRUE(metadata.addDocument("users"));
+    ASSERT_TRUE(metadata.addCollection("users"));
 
-    EXPECT_FALSE(metadata.removeDocument("missing"));
-    EXPECT_TRUE(metadata.containsDocument("users"));
+    EXPECT_FALSE(metadata.removeCollection("missing"));
+    EXPECT_TRUE(metadata.containsCollection("users"));
 }
 
-using MetadataRemoveDocumentTest = MetadataTest;
+using MetadataRemoveCollectionTest = MetadataTest;
 
 TEST_F(MetadataTest, GetIndex) {
     Metadata metadata(rootPath, fileName);
-    ASSERT_TRUE(metadata.addDocument("users"));
+    ASSERT_TRUE(metadata.addCollection("users"));
 
     EXPECT_EQ(metadata.getIndex("not_valid"), nullptr);
     EXPECT_NE(metadata.getIndex("users"), nullptr);

@@ -33,7 +33,7 @@ std::unique_ptr<Operator> QueryProcessor::parse(string query, const shared_ptr<M
             fieldNames.emplace(it->str());
         }
 
-        const std::string documentName = match[2].str();
+        const std::string collectionName = match[2].str();
         const std::string keyText = match[3].str();
         Key lookupKeyNumber{};
         const auto result = std::from_chars(keyText.data(), keyText.data() + keyText.size(), lookupKeyNumber);
@@ -41,7 +41,7 @@ std::unique_ptr<Operator> QueryProcessor::parse(string query, const shared_ptr<M
             throw std::invalid_argument("Invalid query type");
         }
 
-        auto selectOp = std::make_unique<SelectOperator>(lookupKeyNumber, documentName, std::move(fieldNames), selectAll, metadata);
+        auto selectOp = std::make_unique<SelectOperator>(lookupKeyNumber, collectionName, std::move(fieldNames), selectAll, metadata);
         if (display) {
             op = std::make_unique<PrintOperator>(std::move(selectOp));
         } else {
@@ -72,9 +72,9 @@ std::unique_ptr<Operator> QueryProcessor::parse(string query, const shared_ptr<M
         parsed->tuple->addField(std::make_unique<Field>(id, "id"));
         op = std::make_unique<UpdateOperator>(match[1].str(), metadata, static_cast<Key>(id), std::move(parsed->tuple));
     } else if (std::regex_match(query, match, CREATE_PATTERN)) {
-        op = std::make_unique<CreateDocumentOperator>(match[1].str(), metadata);
+        op = std::make_unique<CreateCollectionOperator>(match[1].str(), metadata);
     } else if (std::regex_match(query, match, REMOVE_PATTERN)) {
-        op = std::make_unique<DropDocumentOperator>(match[1].str(), metadata);
+        op = std::make_unique<DropCollectionOperator>(match[1].str(), metadata);
     } else {
         throw std::invalid_argument("Invalid query type");
     }

@@ -32,7 +32,7 @@ class SelectOperator : public Operator {
     Key lookupKey;
     std::unique_ptr<Tuple> currentOutput;
     std::shared_ptr<BTree<Key> > index;
-    std::string document;
+    std::string collection;
     std::unordered_set<std::string> fieldNames;
     std::shared_ptr<Metadata> metadata;
     bool hasNext = true;
@@ -52,11 +52,11 @@ public:
 
     void close() override;
 
-    SelectOperator(Key lookupKey, std::string document,
+    SelectOperator(Key lookupKey, std::string collection,
                    std::unordered_set<std::string> fieldNames, bool selectAll,
                    const std::shared_ptr<Metadata> &metadata,
                    const std::string &rootPath = DEFAULT_ROOT_PATH
-    ) : lookupKey(lookupKey), document(std::move(document)), fieldNames(std::move(fieldNames)), selectAll(selectAll),
+    ) : lookupKey(lookupKey), collection(std::move(collection)), fieldNames(std::move(fieldNames)), selectAll(selectAll),
         metadata(metadata), rootPath(rootPath) {
     }
 
@@ -88,7 +88,7 @@ public:
 class InsertOperator : public Operator {
     std::unique_ptr<Tuple> tupleToInsert;
     Key keyToInsert;
-    std::string document;
+    std::string collection;
     std::shared_ptr<BTree<Key> > index;
     bool inserted = false;
     std::shared_ptr<Metadata> metadata;
@@ -105,10 +105,10 @@ public:
     void close() override;
 
     InsertOperator(std::unique_ptr<Tuple> tupleToInsert,
-                   Key key, std::string document,
+                   Key key, std::string collection,
                    const std::shared_ptr<Metadata> &metadata)
         : tupleToInsert(std::move(tupleToInsert)), keyToInsert(key),
-          document(std::move(document)), metadata(metadata) {
+          collection(std::move(collection)), metadata(metadata) {
     }
 
     [[nodiscard]] bool isIndexValid() const {
@@ -118,12 +118,12 @@ public:
     ~InsertOperator() override = default;
 };
 
-class CreateDocumentOperator : public Operator {
-    std::string document;
+class CreateCollectionOperator : public Operator {
+    std::string collection;
     std::shared_ptr<Metadata> metadata;
     std::string rootPath;
 
-    FRIEND_TEST(QueryProcessorTest, ParseCreateDocument);
+    FRIEND_TEST(QueryProcessorTest, ParseCreateCollection);
 
 public:
     void open() override;
@@ -134,21 +134,21 @@ public:
 
     void close() override;
 
-    CreateDocumentOperator(std::string document,
-                           const std::shared_ptr<Metadata> &metadata,
-                           const std::string &rootPath = DEFAULT_ROOT_PATH)
-        : document(std::move(document)), metadata(metadata), rootPath(rootPath) {
+    CreateCollectionOperator(std::string collection,
+                             const std::shared_ptr<Metadata> &metadata,
+                             const std::string &rootPath = DEFAULT_ROOT_PATH)
+        : collection(std::move(collection)), metadata(metadata), rootPath(rootPath) {
     }
 
-    ~CreateDocumentOperator() override = default;
+    ~CreateCollectionOperator() override = default;
 };
 
-class DropDocumentOperator : public Operator {
-    std::string document;
+class DropCollectionOperator : public Operator {
+    std::string collection;
     std::shared_ptr<Metadata> metadata;
     std::string rootPath;
 
-    FRIEND_TEST(QueryProcessorTest, ParseDropDocument);
+    FRIEND_TEST(QueryProcessorTest, ParseDropCollection);
 
 public:
     void open() override;
@@ -159,17 +159,17 @@ public:
 
     void close() override;
 
-    DropDocumentOperator(std::string document,
-                         const std::shared_ptr<Metadata> &metadata,
-                         const std::string &rootPath = DEFAULT_ROOT_PATH)
-        : document(std::move(document)), metadata(metadata), rootPath(rootPath) {
+    DropCollectionOperator(std::string collection,
+                           const std::shared_ptr<Metadata> &metadata,
+                           const std::string &rootPath = DEFAULT_ROOT_PATH)
+        : collection(std::move(collection)), metadata(metadata), rootPath(rootPath) {
     };
 
-    ~DropDocumentOperator() override = default;
+    ~DropCollectionOperator() override = default;
 };
 
 class UpdateOperator : public Operator {
-    std::string document;
+    std::string collection;
     std::shared_ptr<Metadata> metadata;
     Key key;
     bool updated = false;
@@ -188,10 +188,10 @@ public:
 
     void close() override;
 
-    UpdateOperator(std::string document,
+    UpdateOperator(std::string collection,
                    const std::shared_ptr<Metadata> &metadata,
                    const Key key, std::unique_ptr<Tuple> &&newTuple)
-        : document(std::move(document)), metadata(metadata), key(key), newTuple(std::move(newTuple)) {
+        : collection(std::move(collection)), metadata(metadata), key(key), newTuple(std::move(newTuple)) {
     }
 
     ~UpdateOperator() override = default;

@@ -87,7 +87,7 @@ inner capacity = (PAGE_SIZE - 63) / (key bytes + 17)
 | Key type | Leaf entries | Inner keys | Inner children |
 | --- | ---: | ---: | ---: |
 | `int32_t` | 139 | 192 | 193 |
-| `uint64_t` (document indexes) | 122 | 161 | 162 |
+| `uint64_t` (collection indexes) | 122 | 161 | 162 |
 
 Capacity reserves space for maximum-length names. Shorter names leave unused
 space. The reader requires this version's encoding and matching key width and

@@ -9,8 +9,8 @@ flowchart TD
     CLI[tomdb CLI] --> QP[QueryProcessor]
     QP --> Op[Query operators]
     Op --> Metadata
-    Metadata --> Catalog[(Document catalog)]
-    Metadata -->|one per document| Tree[B-tree]
+    Metadata --> Catalog[(Collection catalog)]
+    Metadata -->|one per collection| Tree[B-tree]
     Op -->|insert and lookup| Tree
     Tree --> BM[BufferManager]
     BM --> SM[StorageManager]
@@ -18,7 +18,7 @@ flowchart TD
     FM --> Disk[(Index and data pages)]
 ```
 
-`Metadata` loads the document catalog at startup and opens one B-tree per document. `CREATE DOCUMENT` and `REMOVE DOCUMENT` update the catalog and create or remove both files for the document. [Metadata implementation](../../src/metadata.cpp)
+`Metadata` loads the collection catalog at startup and opens one B-tree per collection. `CREATE COLLECTION` and `REMOVE COLLECTION` update the catalog and create or remove the collection's data and index files. [Metadata implementation](../../src/metadata.cpp)
 
 `INSERT` converts a flat JSON object to a tuple, stores it on a data page, and indexes its `id`. B-tree leaves map keys to data page IDs and slot numbers. `SELECT` uses that mapping to retrieve one tuple and project the requested fields. [JSON parser](../../src/query/json_handler.cpp) · [B-tree implementation](../../include/index/b_tree.tpp)
 
