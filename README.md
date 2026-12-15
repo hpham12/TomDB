@@ -24,17 +24,19 @@ INSERT INTO demo_users VALUE {"id": 1, "name": "Tom", "age": 30}
 SELECT name, age FROM demo_users WHERE id = 1
 UPDATE demo_users SET {"name": "Tom", "age": 31} WHERE id = 1
 SELECT name, age FROM demo_users WHERE id = 1
+DELETE FROM demo_users WHERE id = 1
+SELECT name, age FROM demo_users WHERE id = 1
 EOF
 ```
 
-The two `SELECT` statements show the document before and after the update.
+The first two `SELECT` statements show the document before and after the update. The final `SELECT` produces no output because `DELETE` removed the document.
 
 ```text
 {name: "Tom", age: 30}
 {name: "Tom", age: 31}
 ```
 
-Replace `name, age` with `*` to return every field. `REMOVE COLLECTION demo_users` deletes the collection and all its documents.
+Replace `name, age` with `*` to return every field. `DELETE` removes a document by `id`. `REMOVE COLLECTION demo_users` deletes the collection and all its documents.
 
 ## Query and storage limits
 
@@ -42,6 +44,7 @@ Replace `name, age` with `*` to return every field. `REMOVE COLLECTION demo_user
 - `INSERT` accepts one flat JSON object with unique field names and string, signed 32-bit integer, or single-precision floating-point values. The lowercase `id` field must be an integer from `0` to `2147483647`. The serialized document must fit on one data page.
 - `SELECT` supports equality on `id` and returns at most one document. A lookup for an absent ID in an existing collection produces no output. With duplicate IDs, the choice of matching document is unspecified.
 - `UPDATE` replaces one existing document by `id`. Include every field you want to keep in `SET` because omitted fields are removed. Use the same flat JSON field types as `INSERT`, and supply the document's `id` in `WHERE`. The replacement document must fit on one data page. A successful update produces no output.
+- `DELETE FROM <collection> WHERE id = <id>` removes one matching document by `id`. It produces no output, including when the ID is absent from an existing collection. Deleted documents currently retain their storage slots.
 - The CLI stores its catalog, index files, and data files under `/.tomdb/`. With the supplied Compose configuration, the files survive CLI restarts and are lost when the container is removed.
 
 ## Documentation
@@ -55,7 +58,7 @@ See the full backlog and priorities in [tech-debts.md](docs/tech-debts.md).
 
 ## Roadmap
 
-- Queries and indexes — document deletion, partial updates, and range scans.
+- Queries and indexes — partial updates, field predicates, and range scans.
 - Reliability — transactions, concurrency control, write-ahead logging, and crash recovery.
 - Serving — a database server and client protocol.
 - Distribution — partitioning, replication, consensus, distributed queries and transactions, consistency, membership, failure detection, and rebalancing.
