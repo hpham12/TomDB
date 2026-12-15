@@ -110,7 +110,7 @@ std::unique_ptr<Tuple> CreateCollectionOperator::getOutput() {
     return nullptr;
 }
 
-// ---- DropCollectionOperator ---- //
+// ---- RemoveCollectionOperator ---- //
 void DropCollectionOperator::open() {
 
 }
@@ -213,6 +213,33 @@ std::unique_ptr<Tuple> UpdateOperator::getOutput() {
     return nullptr;
 }
 
-void UpdateOperator::close() {
-    
+void UpdateOperator::close() {}
+
+
+// ---- DeleteOperator ---- //
+void DeleteOperator::open() {
+    if (!metadata->containsCollection(collection)) {
+        std::cerr << "Collection does not exist" << '\n';
+        return;
+    }
+
+    index = metadata->getIndex(collection);
 }
+
+bool DeleteOperator::next() {
+    if (deleted || index == nullptr) {
+        return false;
+    }
+    if (!index->remove(key)) {
+        return false;
+    }
+
+    deleted = true;
+    return true;
+}
+
+std::unique_ptr<Tuple> DeleteOperator::getOutput() {
+    return nullptr;
+}
+
+void DeleteOperator::close() {}

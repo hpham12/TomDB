@@ -18,16 +18,20 @@ inline const std::regex INSERT_PATTERN(
     R"(^\s*INSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_]*)\s+VALUE\s+(\{[\s\S]*\})\s*;?\s*$)",
     std::regex::icase);
 
-inline const std::regex CREATE_PATTERN(
+inline const std::regex CREATE_COLLECTION_PATTERN(
     R"(^\s*CREATE\s+COLLECTION\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$)",
     std::regex::icase);
 
-inline const std::regex REMOVE_PATTERN(
+inline const std::regex REMOVE_COLLECTION_PATTERN(
     R"(^\s*REMOVE\s+COLLECTION\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$)",
     std::regex::icase);
 
 inline const std::regex UPDATE_PATTERN(
     R"(^\s*UPDATE\s+([A-Za-z_][A-Za-z0-9_]*)\s+SET\s+(\{[\s\S]*\})\s+WHERE\s+ID\s*=\s*([0-9]+)\s*;?\s*$)",
+    std::regex::icase);
+
+inline const std::regex DELETE_PATTERN(
+    R"(^\s*DELETE\s+FROM\s+([A-Za-z_][A-Za-z0-9_]*)\s+WHERE\s+ID\s*=\s*([0-9]+)\s*;?\s*$)",
     std::regex::icase);
 
 class QueryProcessor {
