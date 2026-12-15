@@ -55,47 +55,47 @@ Metadata::Metadata(std::string_view rootPath, std::string_view metadataFileName)
 std::array<char, METADATA_SIZE> Metadata::serialize() const {
     size_t offset = 0;
     size_t currentSizeLocal = 0;
-    uint16_t totalDocuments = documents.size();
+    uint16_t totalCollections = collections.size();
     std::array<char, METADATA_SIZE> buffer;
-    memcpy(buffer.data(), &totalDocuments, sizeof(uint16_t));
+    memcpy(buffer.data(), &totalCollections, sizeof(uint16_t));
     currentSizeLocal += sizeof(uint16_t);
     offset += sizeof(uint16_t);
 
-    for (const auto &document : documents) {
-        uint8_t documentNameLength = document.size();
-        if (currentSizeLocal + documentNameLength + sizeof(documentNameLength) > METADATA_SIZE) {
+    for (const auto &collection : collections) {
+        uint8_t collectionNameLength = collection.size();
+        if (currentSizeLocal + collectionNameLength + sizeof(collectionNameLength) > METADATA_SIZE) {
             throw std::out_of_range("Metadata size is too big");
         }
-        memcpy(buffer.data() + offset, &documentNameLength, sizeof(uint8_t));
-        offset += sizeof(documentNameLength);
-        document.copy(buffer.data() + offset, documentNameLength);
-        offset += documentNameLength;
-        currentSizeLocal += documentNameLength + sizeof(documentNameLength);
+        memcpy(buffer.data() + offset, &collectionNameLength, sizeof(uint8_t));
+        offset += sizeof(collectionNameLength);
+        collection.copy(buffer.data() + offset, collectionNameLength);
+        offset += collectionNameLength;
+        currentSizeLocal += collectionNameLength + sizeof(collectionNameLength);
     }
 
     return buffer;
 }
 
 void Metadata::deserialize(std::span<char> bytes) {
-    uint16_t totalDocuments{};
-    std::memcpy(&totalDocuments, bytes.subspan(0, sizeof(uint16_t)).data(), sizeof(uint16_t));
+    uint16_t totalCollections{};
+    std::memcpy(&totalCollections, bytes.subspan(0, sizeof(uint16_t)).data(), sizeof(uint16_t));
 
-    uint16_t documentsCount = 0;
-    size_t currentOffset = sizeof(totalDocuments);
+    uint16_t collectionsCount = 0;
+    size_t currentOffset = sizeof(totalCollections);
 
-    while (documentsCount < totalDocuments) {
-        uint8_t documentNameLength{};
-        std::memcpy(&documentNameLength, bytes.subspan(currentOffset, sizeof(uint8_t)).data(), sizeof(uint8_t));
+    while (collectionsCount < totalCollections) {
+        uint8_t collectionNameLength{};
+        std::memcpy(&collectionNameLength, bytes.subspan(currentOffset, sizeof(uint8_t)).data(), sizeof(uint8_t));
         currentOffset += sizeof(uint8_t);
-        auto sub = bytes.subspan(currentOffset, documentNameLength);
-        documents.emplace(sub.data(), sub.size());
-        currentOffset += documentNameLength; // +1 for null-terminator
-        documentsCount++;
+        auto sub = bytes.subspan(currentOffset, collectionNameLength);
+        collections.emplace(sub.data(), sub.size());
+        currentOffset += collectionNameLength; // +1 for null-terminator
+        collectionsCount++;
     }
 }
 
-bool Metadata::containsDocument(const std::string &document) const {
-    return documents.contains(document);
+bool Metadata::containsCollection(const std::string &collection) const {
+    return collections.contains(collection);
 }
 
 void Metadata::flush() {
@@ -105,28 +105,28 @@ void Metadata::flush() {
     filestream.flush();
 }
 
-bool Metadata::addDocument(const std::string& document) {
-    bool sizeInvalid = document.empty() || document.size() > MAX_FILE_NAME_SIZE;
-    bool documentAlreadyExists = documents.contains(document);
+bool Metadata::addCollection(const std::string& collection) {
+    bool sizeInvalid = collection.empty() || collection.size() > MAX_FILE_NAME_SIZE;
+    bool collectionAlreadyExists = collections.contains(collection);
 
-    if (sizeInvalid || documentAlreadyExists) {
+    if (sizeInvalid || collectionAlreadyExists) {
         return false;
     }
 
-    documents.insert(document);
-    initializeIndex(document);
+    collections.insert(collection);
+    initializeIndex(collection);
     return true;
 }
 
-bool Metadata::removeDocument(const std::string& document) {
-    if (!documents.contains(document)) {
+bool Metadata::removeCollection(const std::string& collection) {
+    if (!collections.contains(collection)) {
         return false;
     }
 
-    documents.erase(document);
+    collections.erase(collection);
 
-    std::string indexFileName = std::format(INDEX_FILE_NAME_TEMPLATE, document);
-    std::string dataFileName = std::format(DATA_FILE_NAME_TEMPLATE, document);
+    std::string indexFileName = std::format(INDEX_FILE_NAME_TEMPLATE, collection);
+    std::string dataFileName = std::format(DATA_FILE_NAME_TEMPLATE, collection);
 
     std::string indexFilePath = rootPath + indexFileName;
     std::string dataFilePath = rootPath + dataFileName;
@@ -134,24 +134,24 @@ bool Metadata::removeDocument(const std::string& document) {
     std::filesystem::remove(indexFilePath);
     std::filesystem::remove(dataFilePath);
 
-    indices.erase(document);
+    indices.erase(collection);
 
     return true;
 }
 
 void Metadata::initializeIndices() {
-    for (const std::string& document : documents) {
-        initializeIndex(document);
+    for (const std::string& collection : collections) {
+        initializeIndex(collection);
     }
 }
 
-void Metadata::initializeIndex(const std::string &document) {
-    std::string indexFileName = std::format(INDEX_FILE_NAME_TEMPLATE, document);
-    std::string dataFileName = std::format(DATA_FILE_NAME_TEMPLATE, document);
+void Metadata::initializeIndex(const std::string &collection) {
+    std::string indexFileName = std::format(INDEX_FILE_NAME_TEMPLATE, collection);
+    std::string dataFileName = std::format(DATA_FILE_NAME_TEMPLATE, collection);
 
     std::string indexFilePath = rootPath + indexFileName;
     std::string dataFilePath = rootPath + dataFileName;
 
     const auto index = std::make_shared<BTree<Key>>(indexFilePath, "index", dataFilePath, "data");
-    indices[document] = index;
+    indices[collection] = index;
 }

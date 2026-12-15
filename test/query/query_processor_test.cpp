@@ -15,7 +15,7 @@ TEST(QueryProcessorTest, ParseSelectQueryWithoutDisplay) {
 
     auto *selectOp = static_cast<SelectOperator*>(op.get());
 
-    ASSERT_EQ(selectOp->document, "users");
+    ASSERT_EQ(selectOp->collection, "users");
     ASSERT_TRUE(selectOp->fieldNames.contains("name"));
     ASSERT_TRUE(selectOp->fieldNames.contains("age"));
 
@@ -28,7 +28,7 @@ TEST(QueryProcessorTest, ParseSelectQueryWithoutDisplay) {
 
     selectOp = static_cast<SelectOperator*>(op.get());
 
-    ASSERT_EQ(selectOp->document, "users");
+    ASSERT_EQ(selectOp->collection, "users");
     ASSERT_TRUE(selectOp->selectAll);
 }
 
@@ -55,7 +55,7 @@ TEST(QueryProcessorTest, ParseInsertQuery) {
 
     auto *insertOp = static_cast<InsertOperator*>(op.get());
     ASSERT_NE(insertOp, nullptr);
-    ASSERT_EQ(insertOp->document, "users");
+    ASSERT_EQ(insertOp->collection, "users");
     ASSERT_EQ(insertOp->keyToInsert, 1u);
     ASSERT_NE(insertOp->tupleToInsert, nullptr);
     ASSERT_EQ(insertOp->tupleToInsert->getFieldCount(), 2u);
@@ -65,24 +65,24 @@ TEST(QueryProcessorTest, ParseInsertQuery) {
     ASSERT_STREQ(name->value.get(), "Tom");
 }
 
-TEST(QueryProcessorTest, ParseCreateDocument) {
+TEST(QueryProcessorTest, ParseCreateCollection) {
     std::shared_ptr<Metadata> metadata;
 
-    auto op = QueryProcessor::parse("CREATE DOCUMENT users", metadata, false);
+    auto op = QueryProcessor::parse("CREATE COLLECTION users", metadata, false);
 
-    auto *createOp = dynamic_cast<CreateDocumentOperator*>(op.get());
+    auto *createOp = dynamic_cast<CreateCollectionOperator*>(op.get());
     ASSERT_NE(createOp, nullptr);
-    ASSERT_EQ(createOp->document, "users");
+    ASSERT_EQ(createOp->collection, "users");
 }
 
-TEST(QueryProcessorTest, ParseDropDocument) {
+TEST(QueryProcessorTest, ParseDropCollection) {
     std::shared_ptr<Metadata> metadata;
 
-    auto op = QueryProcessor::parse("REMOVE DOCUMENT users", metadata, false);
+    auto op = QueryProcessor::parse("REMOVE COLLECTION users", metadata, false);
 
-    auto *dropOp = dynamic_cast<DropDocumentOperator*>(op.get());
+    auto *dropOp = dynamic_cast<DropCollectionOperator*>(op.get());
     ASSERT_NE(dropOp, nullptr);
-    ASSERT_EQ(dropOp->document, "users");
+    ASSERT_EQ(dropOp->collection, "users");
 }
 
 TEST(QueryProcessorTest, ParseUpdateQuery) {
@@ -96,7 +96,7 @@ TEST(QueryProcessorTest, ParseUpdateQuery) {
 
     auto *updateOp = dynamic_cast<UpdateOperator*>(op.get());
     ASSERT_NE(updateOp, nullptr);
-    ASSERT_EQ(updateOp->document, "users");
+    ASSERT_EQ(updateOp->collection, "users");
     ASSERT_EQ(updateOp->key, 1);
 
     auto &newTuple = updateOp->newTuple;
@@ -132,14 +132,14 @@ TEST(QueryProcessorTest, ParseUpdateQueryWithInvalidId) {
 
 TEST(QueryProcessorTest, Execute) {
     std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
-    metadata->addDocument("document");
+    metadata->addCollection("collection");
     std::unique_ptr<Tuple> tuple = std::make_unique<Tuple>();
 
     tuple->addField(std::make_unique<Field>(123123123, "f0"));
     tuple->addField(std::make_unique<Field>((float) 123.123, "f1"));
     tuple->addField(std::make_unique<Field>("Hello World", "f2"));
 
-    std::unique_ptr<Operator> op = std::make_unique<UpdateOperator>("document", metadata, 1, tuple->clone());
+    std::unique_ptr<Operator> op = std::make_unique<UpdateOperator>("collection", metadata, 1, tuple->clone());
 
     QueryProcessor queryProcessor;
     ASSERT_NO_THROW(queryProcessor.execute(op));
@@ -147,7 +147,7 @@ TEST(QueryProcessorTest, Execute) {
 
 TEST(QueryProcessorTest, ProcessQuery) {
     std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
-    metadata->addDocument("document1");
+    metadata->addCollection("collection1");
 
     QueryProcessor queryProcessor;
     ASSERT_NO_THROW(queryProcessor.processQuery(

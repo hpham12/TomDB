@@ -29,7 +29,7 @@ Every lookup method throws `FileManagerNotRegisteredException` for an unknown ID
 
 ## Ownership and limits
 
-Registry ownership closes file streams when managers are destroyed. File registrations live in memory. On startup, the [document catalog](../../../src/metadata.cpp) reads document names and opens the corresponding indexes, which register their data and index files again.
+Registry ownership closes file streams when managers are destroyed. File registrations live in memory. On startup, the catalog reads collection names and opens the corresponding indexes, which register their data and index files again. [Metadata implementation](../../../src/metadata.cpp)
 
 IDs are checked for uniqueness, but paths are not canonicalized or deduplicated. Two IDs can open the same physical file with separate streams and page counts. `getFileManager` exposes the owning pointer by reference, so callers can replace or null it and invalidate assumptions made by routing methods.
 

@@ -14,11 +14,11 @@ TomDB fixes page and buffer sizes at compile time. Changing a layout constant re
 | `MAX_SLOTS` | 50 | Fixed slot directory entries per page |
 | `MAX_CACHED_PAGES` | 15 | Buffer frames, pin counters, and lock-table entries |
 | `DEFAULT_ROOT_PATH` | `/.tomdb/` | Default directory in the metadata and query operator APIs |
-| `DEFAULT_METADATA_FILE_NAME` | `metadata` | Default document catalog filename |
-| `DATA_FILE_NAME_TEMPLATE` | `{}_tomdb.dat` | Per-document record filename |
-| `INDEX_FILE_NAME_TEMPLATE` | `{}_tomdb.idx` | Per-document index filename |
-| `MAX_FILE_NAME_SIZE` | 50 bytes | Document name limit enforced by the catalog |
-| `Key` | `uint64_t` | Key type used by document indexes |
+| `DEFAULT_METADATA_FILE_NAME` | `metadata` | Default collection catalog filename |
+| `DATA_FILE_NAME_TEMPLATE` | `{}_tomdb.dat` | Data filename for each collection |
+| `INDEX_FILE_NAME_TEMPLATE` | `{}_tomdb.idx` | Index filename for each collection |
+| `MAX_FILE_NAME_SIZE` | 50 bytes | Collection name limit enforced by the catalog |
+| `Key` | `uint64_t` | Key type used by collection indexes |
 | `FrameID` | `size_t` | Index into the buffer pool |
 | `INVALID_FRAME_ID` | Maximum `size_t` | Unassigned frame marker |
 | `INVALID_VALUE` | Maximum `uint64_t`, stored as `size_t` | Uninitialized slot offset/size and failed insertion marker |
@@ -34,7 +34,7 @@ The 4096-byte database page is fixed independently of the host's OS page size. T
 
 ## Persistent format assumptions
 
-Fields, tuples, and the document catalog serialize native scalar representations. Record pages persist the raw in-memory `Slot` array, including ABI-dependent layout and padding. The record byte-expectation tests assume little-endian, four-byte field enums, integers, and floats.
+Fields, tuples, and the collection catalog serialize native scalar representations. Record pages persist the raw in-memory `Slot` array, including ABI-dependent layout and padding. The record byte-expectation tests assume little-endian, four-byte field enums, integers, and floats.
 
 The slot directory occupies `sizeof(Slot) * MAX_SLOTS`. For an ABI with a 24-byte `Slot`, that is 1200 bytes, leaving 2896 bytes for tuple payload. This is an ABI-dependent calculation, not an explicitly encoded disk format.
 

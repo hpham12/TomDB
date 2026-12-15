@@ -19,11 +19,11 @@ inline const std::regex INSERT_PATTERN(
     std::regex::icase);
 
 inline const std::regex CREATE_PATTERN(
-    R"(^\s*CREATE\s+DOCUMENT\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$)",
+    R"(^\s*CREATE\s+COLLECTION\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$)",
     std::regex::icase);
 
 inline const std::regex REMOVE_PATTERN(
-    R"(^\s*REMOVE\s+DOCUMENT\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$)",
+    R"(^\s*REMOVE\s+COLLECTION\s+([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$)",
     std::regex::icase);
 
 inline const std::regex UPDATE_PATTERN(
