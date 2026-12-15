@@ -38,7 +38,7 @@ The first two `SELECT` statements show the document before and after the update.
 
 Replace `name, age` with `*` to return every field. `DELETE` removes a document by `id`. `REMOVE COLLECTION demo_users` deletes the collection and all its documents.
 
-[Watch the TomDB demo](assets/demo.mov)
+# <img src="assets/demo.gif" alt="TomDB" width="600">
 
 ## Query and storage limits
 
