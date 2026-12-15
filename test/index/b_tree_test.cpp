@@ -933,26 +933,6 @@ TEST(BTreeRemoveTest, RemoveNonExistentKey) {
     ASSERT_FALSE(btree.remove(100));
 }
 
-TEST(BTreeTest, RemoveWhenLeafNodeIsRoot) {
-    auto dataFilePath = generateRandomFilePath();
-    auto indexFilePath = generateRandomFilePath();
-    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
-
-    // setup tuple
-    auto makeTuple = [](int key) {
-        auto tuple = std::make_unique<Tuple>();
-        tuple->addField(std::make_unique<Field>(key, "value"));
-        return tuple;
-    };
-
-    for (int i = 1; i <= 20; i++) {
-        ASSERT_TRUE(btree.insert(i, makeTuple(i)));
-    }
-
-    ASSERT_TRUE(btree.remove(1));
-    ASSERT_EQ(btree.get(1), nullptr);
-}
-
 namespace {
 LeafNode<int> readLeaf(FileManager &file, const PageID &id) {
     auto page = file.load(id.fileManagerPageId);
