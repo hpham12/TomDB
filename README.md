@@ -38,6 +38,8 @@ The first two `SELECT` statements show the document before and after the update.
 
 Replace `name, age` with `*` to return every field. `DELETE` removes a document by `id`. `REMOVE COLLECTION demo_users` deletes the collection and all its documents.
 
+[Watch the TomDB demo](assets/demo.mov)
+
 ## Query and storage limits
 
 - The CLI reads one statement per line until EOF. Keywords are case-insensitive and a trailing semicolon is optional. Collection names and named projections are case-sensitive and match `[A-Za-z_][A-Za-z0-9_]*`. Collection names have a 50-character limit.
