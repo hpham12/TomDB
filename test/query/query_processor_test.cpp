@@ -130,6 +130,32 @@ TEST(QueryProcessorTest, ParseUpdateQueryWithInvalidId) {
     ), std::invalid_argument);
 }
 
+TEST(QueryProcessorTest, ParseDeleteQuery) {
+    std::shared_ptr<Metadata> metadata;
+
+    auto op = QueryProcessor::parse("DELETE FROM users WHERE id = 4294967296;", metadata, false);
+
+    auto *deleteOp = dynamic_cast<DeleteOperator*>(op.get());
+    ASSERT_NE(deleteOp, nullptr);
+    EXPECT_EQ(deleteOp->collection, "users");
+    EXPECT_EQ(deleteOp->key, 4294967296ULL);
+}
+
+TEST(QueryProcessorTest, ParseDeleteQueryWithInvalidId) {
+    std::shared_ptr<Metadata> metadata;
+
+    EXPECT_THROW(QueryProcessor::parse(
+        R"(DELETE FROM users WHERE id = "lol")", metadata, false), std::invalid_argument);
+    EXPECT_THROW(QueryProcessor::parse(
+        "DELETE FROM users WHERE id = 18446744073709551616", metadata, false), std::invalid_argument);
+}
+
+TEST(QueryProcessorTest, ParseDeleteQueryWithoutWhere) {
+    std::shared_ptr<Metadata> metadata;
+
+    EXPECT_THROW(QueryProcessor::parse("DELETE FROM users", metadata, false), std::invalid_argument);
+}
+
 TEST(QueryProcessorTest, Execute) {
     std::shared_ptr<Metadata> metadata = std::make_shared<Metadata>();
     metadata->addCollection("collection");

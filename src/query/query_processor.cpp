@@ -56,6 +56,15 @@ std::unique_ptr<Operator> QueryProcessor::parse(string query, const shared_ptr<M
             throw std::invalid_argument("Primary key should be present and not equal to 0");
         }
         op = std::make_unique<InsertOperator>(std::move(parsed->tuple), parsed->key, match[1].str(), metadata);
+    } else if (std::regex_match(query, match, DELETE_PATTERN)) {
+        const std::string idText = match[2].str();
+        Key id{};
+        const auto result = std::from_chars(idText.data(), idText.data() + idText.size(), id);
+        if (result.ec != std::errc{} || result.ptr != idText.data() + idText.size()) {
+            throw std::invalid_argument("Invalid delete id");
+        }
+
+        op = std::make_unique<DeleteOperator>(match[1].str(), metadata, id);
     } else if (std::regex_match(query, match, UPDATE_PATTERN)) {
         const std::string idText = match[3].str();
         int id{};
@@ -71,9 +80,9 @@ std::unique_ptr<Operator> QueryProcessor::parse(string query, const shared_ptr<M
 
         parsed->tuple->addField(std::make_unique<Field>(id, "id"));
         op = std::make_unique<UpdateOperator>(match[1].str(), metadata, static_cast<Key>(id), std::move(parsed->tuple));
-    } else if (std::regex_match(query, match, CREATE_PATTERN)) {
+    } else if (std::regex_match(query, match, CREATE_COLLECTION_PATTERN)) {
         op = std::make_unique<CreateCollectionOperator>(match[1].str(), metadata);
-    } else if (std::regex_match(query, match, REMOVE_PATTERN)) {
+    } else if (std::regex_match(query, match, REMOVE_COLLECTION_PATTERN)) {
         op = std::make_unique<DropCollectionOperator>(match[1].str(), metadata);
     } else {
         throw std::invalid_argument("Invalid query type");

@@ -201,4 +201,31 @@ public:
     }
 };
 
+class DeleteOperator : public Operator {
+    std::string collection;
+    std::shared_ptr<Metadata> metadata;
+    Key key;
+    bool deleted = false;
+    std::shared_ptr<BTree<Key>> index;
+
+    FRIEND_TEST(QueryProcessorTest, ParseDeleteQuery);
+
+public:
+    void open() override;
+    bool next() override;
+    std::unique_ptr<Tuple> getOutput() override;
+    void close() override;
+
+    DeleteOperator(std::string collection,
+        const std::shared_ptr<Metadata> &metadata,
+        const Key key
+    ): collection(std::move(collection)), metadata(metadata), key(key) {}
+
+    ~DeleteOperator() override = default;
+
+    [[nodiscard]] bool isIndexValid() const {
+        return index != nullptr;
+    }
+};
+
 #endif //TOMDB_OPERATORS_H

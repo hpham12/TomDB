@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstring>
+#include <cassert>
 
 #include "index/node_serializer.h"
 #include "index/node.h"
