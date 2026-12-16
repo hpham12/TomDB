@@ -12,7 +12,7 @@ Build TomDB from the repository root with Docker Compose.
 ```sh
 docker compose up -d
 docker compose exec tomdb cmake -S . -B /tmp/tomdb-build
-docker compose exec tomdb cmake --build /tmp/tomdb-build --parallel
+docker compose exec tomdb cmake --build /tmp/tomdb-build --parallel 2
 ```
 
 Try the CLI with a fresh database.
