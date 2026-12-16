@@ -12,7 +12,7 @@ Build TomDB from the repository root with Docker Compose.
 ```sh
 docker compose up -d
 docker compose exec tomdb cmake -S . -B /tmp/tomdb-build
-docker compose exec tomdb cmake --build /tmp/tomdb-build --parallel
+docker compose exec tomdb cmake --build /tmp/tomdb-build --parallel 2
 ```
 
 Try the CLI with a fresh database.
@@ -37,6 +37,8 @@ The first two `SELECT` statements show the document before and after the update.
 ```
 
 Replace `name, age` with `*` to return every field. `DELETE` removes a document by `id`. `REMOVE COLLECTION demo_users` deletes the collection and all its documents.
+
+# <img src="assets/demo.gif" alt="TomDB" width="600">
 
 ## Query and storage limits
 
