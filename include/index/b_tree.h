@@ -6,6 +6,7 @@
 #define TOMDB_B_TREE_H
 #include <filesystem>
 
+#include "index_header.h"
 #include "buffer/buffer_manager.h"
 #include "index/node.h"
 #include "records/tuple.h"
@@ -19,6 +20,10 @@ class BTree {
   std::string indexFileId;
   std::string dataFileId;
   std::unique_ptr<LeafNode<K>> findLeafNode(K key);
+  std::unique_ptr<IndexHeader> indexHeader;
+  PageID headerPageId;
+
+  void persistHeaderPage(bool eagerFlush = false);
 
 public:
   BTree(std::filesystem::path indexFilePath, std::string indexFileId,

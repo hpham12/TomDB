@@ -20,9 +20,9 @@ TEST(BTreeTest, InitializeEmptyIndexFile) {
     bufferManager.registerFileManager("index", indexFilePath);
     bufferManager.registerFileManager("data", dataFilePath);
 
-    ASSERT_EQ(bTree.getRootId(), (PageID{"index", 0}));
+    ASSERT_EQ(bTree.getRootId(), (PageID{"index", 1}));
 
-    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=0}, SHARED);
+    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=1}, SHARED);
     std::span<const char> bytes(rootPage->pageData.get(), PAGE_SIZE);
 
     auto isLeaf = NodeSerializer<int>::isLeaf(bytes);
@@ -32,7 +32,7 @@ TEST(BTreeTest, InitializeEmptyIndexFile) {
     ASSERT_EQ(rootNode.getLevel(), 0);
     ASSERT_EQ(rootNode.getCount(), 0);
     ASSERT_EQ(rootNode.getParentId(), INVALID_PAGE_ID);
-    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=0}));
+    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=1}));
     ASSERT_EQ(rootNode.getNext(), INVALID_PAGE_ID);
 }
 
@@ -47,10 +47,10 @@ TEST(BTreeTest, InitializeNonEmptyIndexFile) {
     bufferManager.registerFileManager("index", indexFilePath);
     bufferManager.registerFileManager("data", dataFilePath);
 
-    ASSERT_EQ(bufferManager.getNumPages("index"), 1);
-    ASSERT_EQ(bTree2.getRootId(), (PageID{"index", 0}));
+    ASSERT_EQ(bufferManager.getNumPages("index"), 2);
+    ASSERT_EQ(bTree2.getRootId(), (PageID{"index", 1}));
 
-    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=0}, SHARED);
+    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=1}, SHARED);
     std::span<const char> bytes(rootPage->pageData.get(), PAGE_SIZE);
 
     auto isLeaf = NodeSerializer<int>::isLeaf(bytes);
@@ -60,7 +60,7 @@ TEST(BTreeTest, InitializeNonEmptyIndexFile) {
     ASSERT_EQ(rootNode.getLevel(), 0);
     ASSERT_EQ(rootNode.getCount(), 0);
     ASSERT_EQ(rootNode.getParentId(), INVALID_PAGE_ID);
-    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=0}));
+    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=1}));
     ASSERT_EQ(rootNode.getNext(), INVALID_PAGE_ID);
 }
 
