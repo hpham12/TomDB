@@ -20,9 +20,9 @@ TEST(BTreeTest, InitializeEmptyIndexFile) {
     bufferManager.registerFileManager("index", indexFilePath);
     bufferManager.registerFileManager("data", dataFilePath);
 
-    ASSERT_EQ(bTree.getRootId(), (PageID{"index", 0}));
+    ASSERT_EQ(bTree.getRootId(), (PageID{"index", 1}));
 
-    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=0}, SHARED);
+    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=1}, SHARED);
     std::span<const char> bytes(rootPage->pageData.get(), PAGE_SIZE);
 
     auto isLeaf = NodeSerializer<int>::isLeaf(bytes);
@@ -32,7 +32,7 @@ TEST(BTreeTest, InitializeEmptyIndexFile) {
     ASSERT_EQ(rootNode.getLevel(), 0);
     ASSERT_EQ(rootNode.getCount(), 0);
     ASSERT_EQ(rootNode.getParentId(), INVALID_PAGE_ID);
-    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=0}));
+    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=1}));
     ASSERT_EQ(rootNode.getNext(), INVALID_PAGE_ID);
 }
 
@@ -47,10 +47,10 @@ TEST(BTreeTest, InitializeNonEmptyIndexFile) {
     bufferManager.registerFileManager("index", indexFilePath);
     bufferManager.registerFileManager("data", dataFilePath);
 
-    ASSERT_EQ(bufferManager.getNumPages("index"), 1);
-    ASSERT_EQ(bTree2.getRootId(), (PageID{"index", 0}));
+    ASSERT_EQ(bufferManager.getNumPages("index"), 2);
+    ASSERT_EQ(bTree2.getRootId(), (PageID{"index", 1}));
 
-    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=0}, SHARED);
+    auto rootPage = bufferManager.pinPage(PageID{.fileManagerId="index", .fileManagerPageId=1}, SHARED);
     std::span<const char> bytes(rootPage->pageData.get(), PAGE_SIZE);
 
     auto isLeaf = NodeSerializer<int>::isLeaf(bytes);
@@ -60,7 +60,7 @@ TEST(BTreeTest, InitializeNonEmptyIndexFile) {
     ASSERT_EQ(rootNode.getLevel(), 0);
     ASSERT_EQ(rootNode.getCount(), 0);
     ASSERT_EQ(rootNode.getParentId(), INVALID_PAGE_ID);
-    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=0}));
+    ASSERT_EQ(rootNode.getId(), (PageID{.fileManagerId="index", .fileManagerPageId=1}));
     ASSERT_EQ(rootNode.getNext(), INVALID_PAGE_ID);
 }
 
@@ -1452,7 +1452,6 @@ TEST(BTreeRemoveTest, PromoteOnlyChildToRootAfterMerge) {
 void e2eTest(int numRecords) {
     auto dataFilePath = generateRandomFilePath();
     auto indexFilePath = generateRandomFilePath();
-    BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
 
     auto makeTuple = [](int key, bool updated = false) {
         auto tuple = std::make_unique<Tuple>();
@@ -1470,88 +1469,138 @@ void e2eTest(int numRecords) {
     // insert
     std::cout << "Insert phase" << '\n';
 
-    for (int key = 0; key <= numRecords; ++key) {
-        ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+    PageID currentRootId;
+
+    {
+        BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+
+        for (int key = 0; key <= numRecords; ++key) {
+            ASSERT_TRUE(btree.insert(key, makeTuple(key)));
+        }
+
+        currentRootId = btree.getRootId();
+    }
+
+    {
+        // verify that the rootId is persisted
+        BTree<int> reopened(indexFilePath, "index", dataFilePath, "data");
+        ASSERT_EQ(reopened.getRootId(), currentRootId);
     }
 
     // update
     std::cout << "Update phase" << '\n';
 
-    for (int key = 0; key <= numRecords; ++key) {
-        if (key % 5 == 0) {
-            ASSERT_TRUE(btree.update(key, makeTuple(key, true)));
+    {
+        BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+        for (int key = 0; key <= numRecords; ++key) {
+            if (key % 5 == 0) {
+                ASSERT_TRUE(btree.update(key, makeTuple(key, true)));
+            }
         }
     }
 
     // query
     std::cout << "Query phase" << '\n';
 
-    for (int key = 0; key <= numRecords; ++key) {
-        auto resultTuple = btree.get(key);
-        EXPECT_NE(resultTuple, nullptr);
+    {
+        BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+        for (int key = 0; key <= numRecords; ++key) {
+            auto resultTuple = btree.get(key);
+            EXPECT_NE(resultTuple, nullptr);
 
-        if (key % 5 == 0) {
-            EXPECT_EQ(resultTuple->getFieldCount(), 5);
-        } else {
-            EXPECT_EQ(resultTuple->getFieldCount(), 4);
-        }
+            if (key % 5 == 0) {
+                EXPECT_EQ(resultTuple->getFieldCount(), 5);
+            } else {
+                EXPECT_EQ(resultTuple->getFieldCount(), 4);
+            }
 
-        auto field0 = resultTuple->getField(0);
-        EXPECT_EQ(field0->name, "id");
-        EXPECT_EQ(field0->type, FieldType::INTEGER);
-        EXPECT_EQ(field0->size, sizeof(int));
-        EXPECT_EQ(*reinterpret_cast<int*>(field0->value.get()), key);
+            auto field0 = resultTuple->getField(0);
+            EXPECT_EQ(field0->name, "id");
+            EXPECT_EQ(field0->type, FieldType::INTEGER);
+            EXPECT_EQ(field0->size, sizeof(int));
+            EXPECT_EQ(*reinterpret_cast<int*>(field0->value.get()), key);
 
-        auto field1 = resultTuple->getField(1);
-        EXPECT_EQ(field1->name, "randomInt");
-        EXPECT_EQ(field1->type, FieldType::INTEGER);
-        EXPECT_EQ(field1->size, sizeof(int));
-        EXPECT_EQ(*reinterpret_cast<int*>(field1->value.get()), 1);
+            auto field1 = resultTuple->getField(1);
+            EXPECT_EQ(field1->name, "randomInt");
+            EXPECT_EQ(field1->type, FieldType::INTEGER);
+            EXPECT_EQ(field1->size, sizeof(int));
+            EXPECT_EQ(*reinterpret_cast<int*>(field1->value.get()), 1);
 
-        auto field2 = resultTuple->getField(2);
-        EXPECT_EQ(field2->name, "randomFloat");
-        EXPECT_EQ(field2->type, FieldType::FLOAT);
-        EXPECT_EQ(field2->size, sizeof(float));
-        EXPECT_FLOAT_EQ(*reinterpret_cast<float*>(field2->value.get()), 1.2f);
+            auto field2 = resultTuple->getField(2);
+            EXPECT_EQ(field2->name, "randomFloat");
+            EXPECT_EQ(field2->type, FieldType::FLOAT);
+            EXPECT_EQ(field2->size, sizeof(float));
+            EXPECT_FLOAT_EQ(*reinterpret_cast<float*>(field2->value.get()), 1.2f);
 
-        auto field3 = resultTuple->getField(3);
-        EXPECT_EQ(field3->name, "randomString");
-        EXPECT_EQ(field3->type, FieldType::STRING);
-        EXPECT_EQ(field3->size, 11);
-        EXPECT_STREQ(field3->value.get(), "Hello World");
+            auto field3 = resultTuple->getField(3);
+            EXPECT_EQ(field3->name, "randomString");
+            EXPECT_EQ(field3->type, FieldType::STRING);
+            EXPECT_EQ(field3->size, 11);
+            EXPECT_STREQ(field3->value.get(), "Hello World");
 
-        if (key % 5 == 0) {
-            auto field4 = resultTuple->getField(4);
-            EXPECT_EQ(field4->name, "anotherRandomString");
-            EXPECT_EQ(field4->type, FieldType::STRING);
-            EXPECT_EQ(field4->size, 11);
-            EXPECT_STREQ(field4->value.get(), "I love C++!");
+            if (key % 5 == 0) {
+                auto field4 = resultTuple->getField(4);
+                EXPECT_EQ(field4->name, "anotherRandomString");
+                EXPECT_EQ(field4->type, FieldType::STRING);
+                EXPECT_EQ(field4->size, 11);
+                EXPECT_STREQ(field4->value.get(), "I love C++!");
+            }
         }
     }
 
     // delete (out-of-order)
     std::cout << "Delete phase" << '\n';
 
-    int quarter = numRecords/4;
+    {
+        BTree<int> btree(indexFilePath, "index", dataFilePath, "data");
+        int quarter = numRecords/4;
 
-    for (int key = 0; key < quarter; ++key) {
-        ASSERT_TRUE(btree.remove(key));
-        ASSERT_EQ(btree.get(key), nullptr);
-    }
+        for (int key = 0; key < quarter; ++key) {
+            ASSERT_TRUE(btree.remove(key));
+            ASSERT_EQ(btree.get(key), nullptr);
+        }
 
-    for (int key = (quarter * 2) - 1; key >= quarter; --key) {
-        ASSERT_TRUE(btree.remove(key));
-        ASSERT_EQ(btree.get(key), nullptr);
-    }
+        currentRootId = btree.getRootId();
 
-    for (int key = numRecords - 1; key >= quarter * 3; --key) {
-        ASSERT_TRUE(btree.remove(key));
-        ASSERT_EQ(btree.get(key), nullptr);
-    }
+        {
+            BTree<int> reopened(indexFilePath, "index", dataFilePath, "data");
+            ASSERT_EQ(reopened.getRootId(), currentRootId);
+        }
 
-    for (int key = quarter * 2; key < quarter * 3; ++key) {
-        ASSERT_TRUE(btree.remove(key));
-        ASSERT_EQ(btree.get(key), nullptr);
+        for (int key = (quarter * 2) - 1; key >= quarter; --key) {
+            ASSERT_TRUE(btree.remove(key));
+            ASSERT_EQ(btree.get(key), nullptr);
+        }
+
+        currentRootId = btree.getRootId();
+
+        {
+            BTree<int> reopened(indexFilePath, "index", dataFilePath, "data");
+            ASSERT_EQ(reopened.getRootId(), currentRootId);
+        }
+
+        for (int key = numRecords - 1; key >= quarter * 3; --key) {
+            ASSERT_TRUE(btree.remove(key));
+            ASSERT_EQ(btree.get(key), nullptr);
+        }
+
+        currentRootId = btree.getRootId();
+        {
+            BTree<int> reopened(indexFilePath, "index", dataFilePath, "data");
+            ASSERT_EQ(reopened.getRootId(), currentRootId);
+        }
+
+        for (int key = quarter * 2; key < quarter * 3; ++key) {
+            ASSERT_TRUE(btree.remove(key));
+            ASSERT_EQ(btree.get(key), nullptr);
+        }
+
+        currentRootId = btree.getRootId();
+
+        {
+            BTree<int> reopened(indexFilePath, "index", dataFilePath, "data");
+            ASSERT_EQ(reopened.getRootId(), currentRootId);
+        }
     }
 }
 

@@ -54,6 +54,7 @@ add_library(tomdb_lib
         src/buffer/buffer_frame.cpp
         src/buffer/frame_lock_table.cpp
         src/buffer/page_guard.cpp
+        src/index/index_header.cpp
 )
 
 target_include_directories(tomdb_lib
@@ -105,9 +106,9 @@ add_executable(tomdb
         src/buffer/buffer_manager.cpp
         src/buffer/buffer_frame.cpp
         src/buffer/page_guard.cpp
-        include/query/query_processor.h
-        include/query/operators.h
         src/query/query_processor.cpp
+        include/index/index_header.h
+        src/index/index_header.cpp
 )
 
 target_link_libraries(tomdb
@@ -147,6 +148,7 @@ add_executable(tomdb_tests
         include/query/query_processor.h
         test/metadata_test.cpp
         test/query/operators_test.cpp
+        test/index/index_header_test.cpp
 )
 
 target_link_libraries(tomdb_tests

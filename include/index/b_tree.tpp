@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cassert>
 
+#include "index_header.h"
 #include "index/node_serializer.h"
 #include "index/node.h"
 #include "records/page.h"
@@ -24,38 +25,53 @@ BTree<K>::BTree(std::filesystem::path indexFilePath, std::string indexFileId,
 
     // Index exists
     if (numPages > 0) {
-        auto page = bufferManager->pinPage(PageID{indexFileId, numPages - 1}, SHARED);
+        this->headerPageId = PageID{indexFileId,  0};
+        auto headerPage = bufferManager->pinPage(headerPageId, SHARED);
 
-        std::unique_ptr<Node> currentNode;
-        while (true) {
-            std::span<const char> bytes(page->pageData.get(), PAGE_SIZE);
-            if (NodeSerializer<K>::isLeaf(bytes)) {
-                auto leafNode = NodeSerializer<K>::deserializeLeaf(bytes);
-                currentNode = std::make_unique<LeafNode<K>>(leafNode);
-            } else {
-                auto innerNode = NodeSerializer<K>::deserializeInner(bytes);
-                currentNode = std::make_unique<InnerNode<K> >(innerNode);
-            }
+        std::span<const char> bytes(headerPage->pageData.get(), PAGE_SIZE);
 
-            if (currentNode->getParentId() == INVALID_PAGE_ID) {
-                break;
-            }
-            auto parentId = currentNode->getParentId();
-            page = bufferManager->pinPage(parentId, SHARED);
-        }
+        IndexHeader header = IndexHeader::deserialize(bytes);
 
-        rootId = currentNode->getId();
+        this->indexHeader = std::make_unique<IndexHeader>(header);
+        auto rootOffset = indexHeader->getRootOffset();
+        this->rootId = PageID{indexFileId, rootOffset};
+
         return;
     }
 
     // Index file does not exist yet
+    this->headerPageId = bufferManager->getAvailablePageId(indexFileId);
+    indexHeader = std::make_unique<IndexHeader>();
+
     PageID id = bufferManager->getAvailablePageId(indexFileId);
     LeafNode<K> root;
     root.setId(id);
-    auto page = bufferManager->pinPage(id, EXCLUSIVE);
-    memcpy(page->pageData.get(), NodeSerializer<K>::serialize(root).data(), PAGE_SIZE);
+    indexHeader->setRootOffset(id.fileManagerPageId);
+
+    // initializing root
+    auto rootPage = bufferManager->pinPage(id, EXCLUSIVE);
+    memcpy(rootPage->pageData.get(), NodeSerializer<K>::serialize(root).data(), PAGE_SIZE);
+
+    // TODO: Can we lazily init here?
     bufferManager->flushPage(id);
     rootId = id;
+
+    // initializing header
+    indexHeader->setRootOffset(rootId.fileManagerPageId);
+    persistHeaderPage(true);
+}
+
+template<class K>
+void BTree<K>::persistHeaderPage(bool eagerFlush) {
+    indexHeader->setRootOffset(rootId.fileManagerPageId);
+    auto headerPage = bufferManager->pinPage(this->headerPageId, EXCLUSIVE);
+    memcpy(headerPage->pageData.get(), indexHeader->serialize().data(), PAGE_SIZE);
+
+    if (eagerFlush) {
+        bufferManager->flushPage(this->headerPageId);
+    } else {
+        headerPage.markDirty();
+    }
 }
 
 template<typename K>
@@ -88,6 +104,9 @@ bool BTree<K>::insert(K key, std::unique_ptr<Tuple> value) {
                 rootId = rootNode.getParentId();
             }
         }
+
+        indexHeader->setRootOffset(rootId.fileManagerPageId);
+        persistHeaderPage(true);
     }
 
     auto currentNodeId = rootId;
@@ -366,6 +385,8 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
             }
             memcpy(parentPage->pageData.get(), NodeSerializer<K>::serialize(parentNode).data(), PAGE_SIZE);
             parentPage.markDirty();
+            indexHeader->setRootOffset(rootId.fileManagerPageId);
+            persistHeaderPage(true);
             return;
         }
 
@@ -595,6 +616,8 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
                 node->parentId = INVALID_PAGE_ID;
                 memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
             }
+            indexHeader->setRootOffset(rootId.fileManagerPageId);
+            persistHeaderPage(true);
             return;
         }
 
