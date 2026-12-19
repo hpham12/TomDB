@@ -8,7 +8,7 @@
 
 TEST(IndexHeader, E2E) {
     IndexHeader header;
-    uint64_t rootOffset = 123;
+    uint64_t rootOffset = 123123123123;
     header.setRootOffset(rootOffset);
 
     IndexHeaderBytes serialized = header.serialize();

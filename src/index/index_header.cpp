@@ -9,7 +9,7 @@ IndexHeaderBytes IndexHeader::serialize() {
     // little endian
 
     for (int i = 0; i < 8; i++) {
-        bytes[i] = static_cast<char>(rootOffset << (8 * i));
+        bytes[i] = static_cast<char>(rootOffset >> (8 * i));
     }
 
     return bytes;
