@@ -30,6 +30,11 @@ struct FileManagerMetadata {
         filestream.write(serialize().data(), SIZE);
         filestream.flush();
     }
+
+    ~FileManagerMetadata() {
+        filestream.flush();
+        filestream.close();
+    }
 };
 
 class FileManager {
@@ -40,13 +45,8 @@ class FileManager {
     std::unique_ptr<FileManagerMetadata> metadata;
 
 public:
-    // TODO: Need mechanism to serialize/deserialize metadata file
-
-    // TODO: check bound, then add to availablePageIDs, then persist this change
     void reclaimPage(size_t pageId);
 
-    // TODO: As part of constructor, create metadata file if not exist
-    // TODO: If metadata file exist, parse it to populate availablePageIds
     FileManager(const std::filesystem::path &filePath);
 
     ~FileManager() {
@@ -84,7 +84,6 @@ public:
     /**
      * Get an available pageId
      */
-    // TODO: Look at availablePageIds instead. Fallback to current logic if no available page in set
     size_t getAvailablePageId();
 
     // Return the last allocated page without extending the file.

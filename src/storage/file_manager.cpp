@@ -24,7 +24,6 @@ FileManager::FileManager(const std::filesystem::path &filePath) {
 
         if (!std::filesystem::exists(filePath)) {
             std::ofstream contentFile(filePath);
-            std::ofstream metadataFile(metadataFilePath);
         }
         filestream.open(filePath, std::fstream::in | std::fstream::out);
 
@@ -123,7 +122,21 @@ void FileManager::extend() {
 
 size_t FileManager::getAvailablePageId() {
     std::lock_guard lock(mutex);
-    return *metadata->availablePageIDs.begin();
+    if (!metadata->availablePageIDs.empty()) {
+        return *metadata->availablePageIDs.begin();
+    }
+
+    auto availablePage = numPages;
+
+    // perform the extension without calling extend() to avoid deadlock
+    size_t pageOffset = numPages * PAGE_SIZE;
+    Page newPage;
+    filestream.seekp(pageOffset, std::ios::beg);
+    filestream.write(newPage.pageData.get(), PAGE_SIZE);
+    filestream.flush();
+    numPages++;
+
+    return availablePage;
 }
 
 size_t FileManager::getActivePageId() {
@@ -146,6 +159,7 @@ void FileManager::reclaimPage(size_t pageId) {
     }
 
     metadata->availablePageIDs.insert(pageId);
+    metadata->flush();
 }
 
 void FileManagerMetadata::parse() {

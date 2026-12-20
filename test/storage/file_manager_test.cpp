@@ -255,3 +255,18 @@ TEST_F(FileManagerTest, GetActivePageIdReturnsLastPageWithoutAllocating) {
         EXPECT_EQ(std::filesystem::file_size(filePath), (i + 1) * PAGE_SIZE);
     }
 }
+
+TEST_F(FileManagerTest, ReclaimedPageAvailableForReuse) {
+    FileManager manager(filePath);
+    manager.extend(2);
+    ASSERT_EQ(manager.getNumPages(), 3);
+    ASSERT_EQ(manager.getAvailablePageId(), 3);
+    manager.reclaimPage(0);
+    ASSERT_EQ(manager.getAvailablePageId(), 0);
+}
+
+TEST_F(FileManagerTest, ReclaimedPageThrowsErrorForInvalidPage) {
+    FileManager manager(filePath);
+    manager.extend(2);
+    ASSERT_THROW(manager.reclaimPage(5), std::out_of_range);
+}
