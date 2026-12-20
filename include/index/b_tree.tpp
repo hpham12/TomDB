@@ -353,7 +353,6 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
             parentNode.removeChildPointer(currentNodePointerIndx);
             left->next = node->next;
 
-            // TODO: reclaim node's pageId and make it an available page
             bufferManager->removePage(node->id);
             memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
             leftPage.markDirty();
@@ -373,7 +372,6 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
             parentNode.removeKey(rightSiblingPointerIndx - 1);
             parentNode.removeChildPointer(rightSiblingPointerIndx);
 
-            // TODO: reclaim right's pageId and make it an available page
             bufferManager->removePage(right->id);
             node->next = right->next;
             memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
@@ -385,7 +383,6 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<LeafNode<K>> &node) {
         if (parentNode.isRoot() && parentNode.count == 0) {
             // promote the only child to be new root, then remove parentNode
             rootId = parentNode.children[0];
-            // TODO: reclaim parentNode's pageId and make it an available page
             bufferManager->removePage(parentNode.id);
             if (left != nullptr && rootId == left->id) {
                 left->parentId = INVALID_PAGE_ID;
@@ -575,8 +572,7 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
             memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
             leftPage.markDirty();
 
-            // TODO: reclaim node's pageId and make it an available page
-
+            bufferManager->removePage(node->id);
         } else {
             // find key to pull down from parent
             auto currentNodePointerIndx = parentNode.getChildPointerIndex(node->getId());
@@ -618,8 +614,7 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
             memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
             currentPage.markDirty();
 
-            // TODO: reclaim right node's pageId and make it an available page
-
+            bufferManager->removePage(right->id);
         }
 
         --parentNode.count;
@@ -628,7 +623,6 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
             // promote the only child to be new root, then remove parentNode
             rootId = parentNode.children[0];
 
-            // TODO: reclaim parentNode's pageId and make it an available page
             bufferManager->removePage(parentNode.id);
             if (left != nullptr && rootId == left->id) {
                 left->parentId = INVALID_PAGE_ID;

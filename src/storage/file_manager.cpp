@@ -251,10 +251,10 @@ uint64_t deserializeInt(std::fstream &filestream) {
     filestream.read(bytes.data(), bytes.size());
 
     uint64_t result;
-    char* ptr = reinterpret_cast<char*>(&result);
+    auto *ptr = reinterpret_cast<std::byte*>(&result);
 
     for (int i = 0; i < 8; i++) {
-        ptr[i] = bytes[i];
+        ptr[i] = static_cast<std::byte>(bytes[i]);
     }
 
     return result;

@@ -24,7 +24,7 @@ struct FileManagerMetadata {
     std::fstream filestream;
 
     std::unordered_set<size_t> availablePageIDs;
-    FileManagerMetadata(const std::filesystem::path &filePath);
+    explicit FileManagerMetadata(const std::filesystem::path &filePath);
 
     MetadataBytes serialize();
 
@@ -38,10 +38,7 @@ struct FileManagerMetadata {
         filestream.flush();
     }
 
-    ~FileManagerMetadata() {
-        filestream.flush();
-        filestream.close();
-    }
+    ~FileManagerMetadata() = default;
 };
 
 class FileManager {
