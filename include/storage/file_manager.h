@@ -33,7 +33,8 @@ struct FileManagerMetadata {
 
     void flush() {
         filestream.seekp(0, std::ios::beg);
-        filestream.write(serialize().data(), TOTAL_SIZE);
+        auto serializedBytes = serialize();
+        filestream.write(serialize().data(), serializedBytes.size());
         filestream.flush();
     }
 

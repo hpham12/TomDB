@@ -87,5 +87,8 @@ PageID StorageManager::getActivePageId(const std::string &fileManagerId) {
 }
 
 void StorageManager::reclaimPage(const PageID& pageId) {
+     if (!fileManagers.contains(pageId.fileManagerId)) {
+          throw FileManagerNotRegisteredException();
+     }
      fileManagers[pageId.fileManagerId]->reclaimPage(pageId.fileManagerPageId);
 }
