@@ -14,6 +14,10 @@
 
 struct FileManagerMetadata {
     constexpr static size_t TOTAL_SIZE = PAGE_SIZE * 2;
+
+    // We assume deletions are rare, so one metadata page should hold all free page IDs.
+    // Keeping the set in memory avoids a disk read when choosing a page. If the list
+    // outgrows this limit, some free pages may go unused after the file is reopened.
     constexpr static size_t AVAILABLE_PAGE_IDS_SIZE = PAGE_SIZE;
     using MetadataBytes = std::array<char, AVAILABLE_PAGE_IDS_SIZE>;
     std::fstream filestream;

@@ -21,6 +21,14 @@ Construction creates missing parent directories and opens or creates the file. I
 
 Failure to open, filesystem exceptions during setup, or failure to determine file size prints an error and exits the process with status 1. The constructor does not report those failures through exceptions to its caller.
 
+## Why the free list is limited to one page
+
+TomDB assumes deletions are infrequent, so each file should have few free pages at any given time. `FileManagerMetadata` reserves one 4096-byte page in the companion `.metadata` file for the free list. After the 8-byte count, there is room for 511 page IDs of 8 bytes each.
+
+This trades disk space utilization for faster allocation. When the file opens, the entire recorded set fits in memory. The allocator can pick an ID from `availablePageIDs` without reading the free list from disk. Reclaiming or reusing a page still flushes the updated list.
+
+The in-memory set can grow beyond 511 IDs, but only 511 fit on disk. After reopening, the allocator may extend the file while untracked pages sit unused.
+
 ## Operations
 
 | Operation | Behavior |
@@ -29,7 +37,8 @@ Failure to open, filesystem exceptions during setup, or failure to determine fil
 | `flush(size_t pageId, const Page&)` | Checks bounds, overwrites one page, and flushes the stream |
 | `extend()` | Writes one initialized page at the current end and increments the count |
 | `extend(size_t maxPageId)` | Writes initialized pages through the requested inclusive page ID |
-| `getAvailablePageId()` | Appends one initialized page and returns its `size_t` page ID |
+| `reclaimPage(size_t pageId)` | Marks an existing page for reuse without shrinking the file |
+| `getAvailablePageId()` | Returns a tracked free page ID if available. Otherwise, appends an initialized page and returns its ID |
 | `getActivePageId()` | Returns the last allocated page ID or throws `std::out_of_range` for an empty file |
 | `getNumPages()` | Returns the in-memory count |
 | `refresh()` | Recomputes the count from the current file length |
@@ -40,7 +49,7 @@ Loading does not extend a file, and flushing cannot append. Automatic extension 
 
 ## Persistence and limits
 
-Page reads return independent allocations. Modifying a loaded page does not update the file until a flush. Stream flushing transfers buffered output toward the OS but does not call `fsync` or provide a crash-durability guarantee. There is no WAL, checksum, atomic page-write protocol, free-page list, page deletion, or file shrink operation.
+Page reads return independent allocations. Modifying a loaded page does not update the file until a flush. Stream flushing transfers buffered output toward the OS but does not call `fsync` or provide a crash-durability guarantee. There is no WAL, checksum, atomic page-write protocol, or file shrink operation.
 
 Reads, writes, and extensions do not check for short I/O or stream failures. Extension updates `numPages` even if a write fails. A trailing partial page is excluded from the count and can be overwritten by extension. Use `refresh()` to pick up external file-length changes.
 

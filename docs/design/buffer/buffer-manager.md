@@ -43,7 +43,7 @@ On a cache miss it:
 
 The miss path holds the metadata mutex during extension, I/O, and lock acquisition. Pinning beyond the end allocates every intervening page, including for a shared pin. An unknown file ID raises `FileManagerNotRegisteredException` through the storage manager.
 
-`getAvailablePageId(fileId)` appends one initialized page and returns its `PageID`. `getActivePageId(fileId)` returns the last allocated page and throws `std::out_of_range` for an empty file. `extend(fileId)` appends one page, and `extend(fileId, maxPageId)` extends through the given page number. These calls delegate to storage without pinning pages.
+`getAvailablePageId(fileId)` reuses a tracked free page or appends an initialized page and returns its `PageID`. `getActivePageId(fileId)` returns the last allocated page and throws `std::out_of_range` for an empty file. `extend(fileId)` appends one page, and `extend(fileId, maxPageId)` extends through the given page number. These calls delegate to storage without pinning pages.
 
 ## Release and dirty tracking
 
