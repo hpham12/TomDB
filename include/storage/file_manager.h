@@ -11,6 +11,9 @@
 #include <unordered_set>
 
 #include "../records/page.h"
+#include "gtest/gtest_prod.h"
+
+class FileManagerTest;
 
 struct FileManagerMetadata {
     constexpr static size_t TOTAL_SIZE = PAGE_SIZE * 2;
@@ -19,7 +22,9 @@ struct FileManagerMetadata {
     // Keeping the set in memory avoids a disk read when choosing a page. If the list
     // outgrows this limit, some free pages may go unused after the file is reopened.
     constexpr static size_t AVAILABLE_PAGE_IDS_SIZE = PAGE_SIZE;
-    constexpr static size_t MAX_AVAILABLE_PAGES = PAGE_SIZE/sizeof(uint64_t);
+
+    // Why -1? Because the first 8 bytes are used for the set's size
+    constexpr static size_t MAX_AVAILABLE_PAGES = (PAGE_SIZE/sizeof(uint64_t)) - 1;
     using MetadataBytes = std::array<char, AVAILABLE_PAGE_IDS_SIZE>;
     std::fstream filestream;
 
@@ -47,6 +52,8 @@ class FileManager {
     std::mutex mutex;
 
     std::unique_ptr<FileManagerMetadata> metadata;
+
+    FRIEND_TEST(FileManagerTest, ReclaimPageCapsFreeListAtMetadataCapacity);
 
 public:
     void reclaimPage(size_t pageId);

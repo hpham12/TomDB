@@ -8,12 +8,12 @@
 - [x] **Add B-tree deletion.** Implement deletion of individual records through the index. [B-tree implementation](../include/index/b_tree.tpp)
 - [ ] **Add B-tree range queries.** Implement lookups over a range of keys. [B-tree implementation](../include/index/b_tree.tpp)
 - [x] **Persist the B-tree root page ID.** Write `rootId` when the index is created or its root changes, and load it when reopening the index. [B-tree implementation](../include/index/b_tree.tpp)
-- [ ] **Free and clear the tuple when deleting a B-tree key.** `BTree::remove` leaves the referenced slot occupied and its payload in the data file. Call `Page::deleteTuple` to free the slot for reuse and clear the stored tuple bytes before removing the leaf entry. [B-tree implementation](../include/index/b_tree.tpp) · [Page implementation](../src/records/page.cpp)
 - [ ] **Support look up by specific field(s)**. This covers UPDATE, DELETE, and SELECT.
 - [ ] **Implement update/delete/range query**
 - [ ] **Support Automatic Key Generation**. Maintains a `nextKey` value and assign it to the tuple's id instead of relying on user input
 - [ ] **Support index creation**. Allow create index for non-id field, and choose the index based on query.
-- [ ] **Find an existing page with room for a tuple.** Add a file-manager mechanism to locate a page where the tuple will fit. Inserts currently try the active data page before extending the file. This mechanism would let them reuse space in older pages. [File manager](design/storage/file-manager.md)
+- [ ] **Reuse free space in older data pages.** Track which data pages have room for a tuple so inserts can reuse them before extending the file. Deletion frees the tuple slot. A data page that becomes empty stays off the free list. Inserts try the last data page and append when it has no room.
+  In a local test, deleting 1,000 records, reopening the database, and reinserting them grew the data file from 20 to 39 pages. Reinsertion reused only the last of the original 20 pages. [B-tree implementation](../include/index/b_tree.tpp) · [File manager](design/storage/file-manager.md)
 - [ ] **Refactor field and tuple serialization.** Define byte order for both encoding and decoding so the format works across little-endian and big-endian systems. [Fields and tuples](design/records/fields-and-tuples.md)
 - [ ] **Audit memory ownership.**
 - [ ] **Support addition data types.** Add support for: array, boolean

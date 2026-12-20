@@ -68,4 +68,5 @@ See the full backlog and priorities in [tech-debts.md](docs/tech-debts.md).
 
 ## Acknowledgments
 
-TomDB was inspired by BuzzDB, an educational database system developed at Georgia Tech for CS 6422 (Database System Implementation). [BuzzDB on GitHub](https://github.com/jarulraj/buzzdb)
+TomDB was inspired by BuzzDB, an educational database system developed at Georgia Tech for CS 6422 (Database System Implementation). See [BuzzDB on GitHub](https://github.com/jarulraj/buzzdb).
+A significant portion of the system was re-architected to be more robust and scalable.
