@@ -51,13 +51,9 @@ class FileManager {
 public:
     void reclaimPage(size_t pageId);
 
-    FileManager(const std::filesystem::path &filePath);
+    explicit FileManager(const std::filesystem::path &filePath);
 
-    ~FileManager() {
-        if (filestream.is_open()) {
-            filestream.close();
-        }
-    }
+    ~FileManager() = default;
 
     /**
      * load the page, given <code>pageId</code>
