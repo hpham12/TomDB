@@ -124,9 +124,10 @@ size_t FileManager::getAvailablePageId() {
     std::lock_guard lock(mutex);
     if (!metadata->availablePageIDs.empty()) {
         auto it = metadata->availablePageIDs.begin();
+        size_t availablePageId = *it;
         metadata->availablePageIDs.erase(it);
         metadata->flush();
-        return *it;
+        return availablePageId;
     }
 
     auto availablePage = numPages;
@@ -161,8 +162,9 @@ void FileManager::reclaimPage(size_t pageId) {
         throw std::out_of_range("Requested page not exist");
     }
 
-    metadata->availablePageIDs.insert(pageId);
-    std::cout << metadata->availablePageIDs.size() << '\n';
+    if (metadata->availablePageIDs.size() < FileManagerMetadata::MAX_AVAILABLE_PAGES) {
+        metadata->availablePageIDs.insert(pageId);
+    }
 
     metadata->flush();
 }

@@ -258,6 +258,8 @@ bool BTree<K>::remove(K key) {
     leafPage->deleteTuple(record.slotIndex);
     bufferManager->flushPage(record.pageId);
 
+    bufferManager->flushPage(leafNode.pageId);
+
     return true;
 }
 

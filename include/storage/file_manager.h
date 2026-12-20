@@ -19,6 +19,7 @@ struct FileManagerMetadata {
     // Keeping the set in memory avoids a disk read when choosing a page. If the list
     // outgrows this limit, some free pages may go unused after the file is reopened.
     constexpr static size_t AVAILABLE_PAGE_IDS_SIZE = PAGE_SIZE;
+    constexpr static size_t MAX_AVAILABLE_PAGES = PAGE_SIZE/sizeof(uint64_t);
     using MetadataBytes = std::array<char, AVAILABLE_PAGE_IDS_SIZE>;
     std::fstream filestream;
 
@@ -32,7 +33,7 @@ struct FileManagerMetadata {
 
     void flush() {
         filestream.seekp(0, std::ios::beg);
-        filestream.write(serialize().data(), SIZE);
+        filestream.write(serialize().data(), TOTAL_SIZE);
         filestream.flush();
     }
 
