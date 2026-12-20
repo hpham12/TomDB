@@ -251,14 +251,13 @@ bool BTree<K>::remove(K key) {
         // flush change for page
         auto nodePage = bufferManager->pinPage(leafNode->getId(), EXCLUSIVE);
         memcpy(nodePage->pageData.get(), NodeSerializer<K>::serialize(*leafNode).data(), PAGE_SIZE);
+        nodePage.markDirty();
     }
 
     // remove the tuple from storage
     auto leafPage = bufferManager->pinPage(record.pageId, EXCLUSIVE);
     leafPage->deleteTuple(record.slotIndex);
     bufferManager->flushPage(record.pageId);
-
-    bufferManager->flushPage(leafNode->id);
 
     return true;
 }
