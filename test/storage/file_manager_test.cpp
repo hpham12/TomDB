@@ -5,6 +5,7 @@
 #include "storage/file_manager.h"
 
 #include <gtest/gtest.h>
+#include <cstdint>
 #include <filesystem>
 #include <random>
 
@@ -18,14 +19,19 @@ protected:
         int randomNum = distr(gen);
 
         filePath = std::filesystem::temp_directory_path() / ("tomdb_test" + std::to_string(randomNum) + ".data");
+        metadataPath = filePath;
+        metadataPath += ".metadata";
+        std::filesystem::remove(metadataPath);
         std::ofstream create(filePath);
     }
 
     void TearDown() override {
+        std::filesystem::remove(metadataPath);
         std::filesystem::remove(filePath);
     }
 
     std::filesystem::path filePath;
+    std::filesystem::path metadataPath;
 };
 
 TEST_F(FileManagerTest, InitializationWhenDataFileNotExists) {
@@ -263,6 +269,19 @@ TEST_F(FileManagerTest, ReclaimedPageAvailableForReuse) {
     ASSERT_EQ(manager.getAvailablePageId(), 3);
     manager.reclaimPage(0);
     ASSERT_EQ(manager.getAvailablePageId(), 0);
+}
+
+TEST_F(FileManagerTest, ReclaimPageCapsFreeListAtMetadataCapacity) {
+    constexpr size_t maxAvailablePages = FileManagerMetadata::MAX_AVAILABLE_PAGES;
+
+    FileManager manager(filePath);
+    manager.extend(maxAvailablePages + 10);
+
+    for (int i = 0; i < maxAvailablePages + 10; ++i) {
+        manager.reclaimPage(i);
+    }
+
+    ASSERT_EQ(manager.metadata->availablePageIDs.size(), maxAvailablePages);
 }
 
 TEST_F(FileManagerTest, ReclaimedPageThrowsErrorForInvalidPage) {
