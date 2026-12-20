@@ -13,8 +13,9 @@
 #include "../records/page.h"
 
 struct FileManagerMetadata {
-    constexpr static size_t SIZE = PAGE_SIZE;
-    using MetadataBytes = std::array<char, SIZE>;
+    constexpr static size_t TOTAL_SIZE = PAGE_SIZE * 2;
+    constexpr static size_t AVAILABLE_PAGE_IDS_SIZE = PAGE_SIZE;
+    using MetadataBytes = std::array<char, AVAILABLE_PAGE_IDS_SIZE>;
     std::fstream filestream;
 
     std::unordered_set<size_t> availablePageIDs;

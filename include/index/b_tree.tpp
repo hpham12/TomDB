@@ -254,9 +254,9 @@ bool BTree<K>::remove(K key) {
     }
 
     // remove the tuple from storage
-    auto leafPage = bufferManager->pinPage(leafNode->getId(), EXCLUSIVE);
+    auto leafPage = bufferManager->pinPage(record.pageId, EXCLUSIVE);
     leafPage->deleteTuple(record.slotIndex);
-    bufferManager->flushPage(leafNode->getId());
+    bufferManager->flushPage(record.pageId);
 
     return true;
 }

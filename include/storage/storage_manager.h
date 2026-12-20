@@ -66,7 +66,7 @@ public:
      * Reclaim a page. After the reclaim, a page will be available to be reused
      * @param pageId page to reclaim
      */
-    void reclaimPage(PageID pageId);
+    void reclaimPage(const PageID& pageId);
 };
 
 class FileManagerNotRegisteredException : public std::runtime_error {

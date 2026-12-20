@@ -9,7 +9,7 @@
 //
 // Created by Hieu Pham on 8/30/26.
 //
-void serializeInt(const size_t num, std::array<char, FileManagerMetadata::SIZE> &bytes, int startIndex);
+void serializeInt(const size_t num, std::array<char, FileManagerMetadata::AVAILABLE_PAGE_IDS_SIZE> &bytes, int startIndex);
 uint64_t deserializeInt(std::fstream &filestream);
 
 FileManager::FileManager(const std::filesystem::path &filePath) {
@@ -19,8 +19,8 @@ FileManager::FileManager(const std::filesystem::path &filePath) {
             std::filesystem::create_directories(filePath.parent_path());
         }
 
-        std::string baseFileName = filePath.stem().string();
-        std::string metadataFilePath = filePath.parent_path().concat(baseFileName + ".metadata");
+        std::filesystem::path metadataFilePath = filePath;
+        metadataFilePath.concat(".metadata");
 
         if (!std::filesystem::exists(filePath)) {
             std::ofstream contentFile(filePath);
@@ -123,7 +123,10 @@ void FileManager::extend() {
 size_t FileManager::getAvailablePageId() {
     std::lock_guard lock(mutex);
     if (!metadata->availablePageIDs.empty()) {
-        return *metadata->availablePageIDs.begin();
+        auto it = metadata->availablePageIDs.begin();
+        metadata->availablePageIDs.erase(it);
+        metadata->flush();
+        return *it;
     }
 
     auto availablePage = numPages;
@@ -159,6 +162,8 @@ void FileManager::reclaimPage(size_t pageId) {
     }
 
     metadata->availablePageIDs.insert(pageId);
+    std::cout << metadata->availablePageIDs.size() << '\n';
+
     metadata->flush();
 }
 
@@ -198,6 +203,10 @@ FileManagerMetadata::MetadataBytes FileManagerMetadata::serialize() {
         size_t pageId = *i;
         serializeInt(pageId, bytes, currentIndex);
         currentIndex += 8;
+        // This is to ensure that the metadata does not grow out of bound
+        if (currentIndex > AVAILABLE_PAGE_IDS_SIZE - 8) {
+            break;
+        }
     }
 
     return bytes;
@@ -227,7 +236,7 @@ FileManagerMetadata::FileManagerMetadata(const std::filesystem::path& filePath) 
     parse();
 }
 
-void serializeInt(const size_t num, std::array<char, FileManagerMetadata::SIZE> &bytes, int startIndex) {
+void serializeInt(const size_t num, std::array<char, FileManagerMetadata::AVAILABLE_PAGE_IDS_SIZE> &bytes, int startIndex) {
     int index = startIndex;
     for (int i = 0; i < 8; i++) {
         bytes[index] = static_cast<char>(num >> (8 * i));
