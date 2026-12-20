@@ -20,7 +20,7 @@ The split between a registry and single-file managers lets callers address pages
 | `flushPage(PageID, Page&)` | `flush(fileManagerPageId, page)` |
 | `extend(id)` | Add one page |
 | `extend(id, maxPageId)` | Extend through an inclusive page ID |
-| `getAvailablePageId(id)` | Append an initialized page and return its composite `PageID` |
+| `getAvailablePageId(id)` | Reuse a tracked free page or append an initialized page, then return its composite `PageID` |
 | `getActivePageId(id)` | Return the last allocated `PageID` or throw `std::out_of_range` for an empty file |
 | `getNumPages(id)` | Read that manager's page count |
 | `getFileManager(id)` | Return a reference to its owning `unique_ptr` |

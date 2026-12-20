@@ -131,8 +131,13 @@ bool Metadata::removeCollection(const std::string& collection) {
     std::string indexFilePath = rootPath + indexFileName;
     std::string dataFilePath = rootPath + dataFileName;
 
+    std::string indexFileMetadata = rootPath + indexFileName + ".metadata";
+    std::string dataFileMetadata = rootPath + dataFileName + ".metadata";
+
     std::filesystem::remove(indexFilePath);
     std::filesystem::remove(dataFilePath);
+    std::filesystem::remove(indexFileMetadata);
+    std::filesystem::remove(dataFileMetadata);
 
     indices.erase(collection);
 

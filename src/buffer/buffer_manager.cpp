@@ -177,8 +177,8 @@ void BufferManager::extend(const std::string& fileManagerId, size_t maxPageId) c
     storageManager->extend(fileManagerId, maxPageId);
 }
 
-void BufferManager::removePage(PageID pageId) {
-    // TODO: Implement
+void BufferManager::removePage(const PageID& pageId) {
+    storageManager->reclaimPage(pageId);
 }
 
 void BufferManager::flushAllPages() {

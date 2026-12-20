@@ -201,3 +201,8 @@ TEST_F(StorageManagerTest, GetActivePageIdReturnsLastPageWithoutAllocating) {
         EXPECT_EQ(std::filesystem::file_size(filePath), (i + 1) * PAGE_SIZE);
     }
 }
+
+TEST_F(StorageManagerTest, ReclaimPageWhenFileManagerIdNotFound) {
+    StorageManager manager;
+    ASSERT_THROW(manager.reclaimPage(PageID{"missing", 0}), FileManagerNotRegisteredException);
+}

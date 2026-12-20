@@ -5,17 +5,52 @@
 #ifndef TOMDB_FILE_MANAGER_H
 #define TOMDB_FILE_MANAGER_H
 
+#include <array>
 #include <fstream>
 #include <filesystem>
+#include <unordered_set>
 
 #include "../records/page.h"
+
+struct FileManagerMetadata {
+    constexpr static size_t TOTAL_SIZE = PAGE_SIZE * 2;
+
+    // We assume deletions are rare, so one metadata page should hold all free page IDs.
+    // Keeping the set in memory avoids a disk read when choosing a page. If the list
+    // outgrows this limit, some free pages may go unused after the file is reopened.
+    constexpr static size_t AVAILABLE_PAGE_IDS_SIZE = PAGE_SIZE;
+    constexpr static size_t MAX_AVAILABLE_PAGES = PAGE_SIZE/sizeof(uint64_t);
+    using MetadataBytes = std::array<char, AVAILABLE_PAGE_IDS_SIZE>;
+    std::fstream filestream;
+
+    std::unordered_set<size_t> availablePageIDs;
+    explicit FileManagerMetadata(const std::filesystem::path &filePath);
+
+    MetadataBytes serialize();
+
+    // This method relies on filestream
+    void parse();
+
+    void flush() {
+        filestream.seekp(0, std::ios::beg);
+        auto serializedBytes = serialize();
+        filestream.write(serialize().data(), serializedBytes.size());
+        filestream.flush();
+    }
+
+    ~FileManagerMetadata() = default;
+};
 
 class FileManager {
     size_t numPages = 0;
     std::fstream filestream;
     std::mutex mutex;
 
+    std::unique_ptr<FileManagerMetadata> metadata;
+
 public:
+    void reclaimPage(size_t pageId);
+
     FileManager(const std::filesystem::path &filePath);
 
     ~FileManager() {

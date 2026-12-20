@@ -235,6 +235,12 @@ bool BTree<K>::remove(K key) {
         return false;
     }
 
+    auto record = leafNode->getRecord(key);
+
+    if (record == INVALID_RECORD) {
+        return false;
+    }
+
     if (!leafNode->remove(key)) {
         return false;
     }
@@ -245,9 +251,13 @@ bool BTree<K>::remove(K key) {
         // flush change for page
         auto nodePage = bufferManager->pinPage(leafNode->getId(), EXCLUSIVE);
         memcpy(nodePage->pageData.get(), NodeSerializer<K>::serialize(*leafNode).data(), PAGE_SIZE);
-
-        bufferManager->flushPage(leafNode->getId());
+        nodePage.markDirty();
     }
+
+    // remove the tuple from storage
+    auto leafPage = bufferManager->pinPage(record.pageId, EXCLUSIVE);
+    leafPage->deleteTuple(record.slotIndex);
+    bufferManager->flushPage(record.pageId);
 
     return true;
 }
@@ -561,6 +571,8 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
             // persist the change
             memcpy(leftPage->pageData.get(), NodeSerializer<K>::serialize(*left).data(), PAGE_SIZE);
             leftPage.markDirty();
+
+            bufferManager->removePage(node->id);
         } else {
             // find key to pull down from parent
             auto currentNodePointerIndx = parentNode.getChildPointerIndex(node->getId());
@@ -601,6 +613,8 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
             // persist the change
             memcpy(currentPage->pageData.get(), NodeSerializer<K>::serialize(*node).data(), PAGE_SIZE);
             currentPage.markDirty();
+
+            bufferManager->removePage(right->id);
         }
 
         --parentNode.count;
@@ -608,6 +622,7 @@ void BTree<K>::handleUnderFlow(const std::unique_ptr<InnerNode<K>> &node, PageGu
         if (parentNode.isRoot() && parentNode.count == 0) {
             // promote the only child to be new root, then remove parentNode
             rootId = parentNode.children[0];
+
             bufferManager->removePage(parentNode.id);
             if (left != nullptr && rootId == left->id) {
                 left->parentId = INVALID_PAGE_ID;

@@ -57,8 +57,16 @@ public:
      */
     PageID getAvailablePageId(const std::string &fileManagerId);
 
-    // Return the last allocated page; throws std::out_of_range if the file is empty.
+    /**
+     * Return the last allocated page; throws std::out_of_range if the file is empty.
+     */
     PageID getActivePageId(const std::string &fileManagerId);
+
+    /**
+     * Reclaim a page. After the reclaim, a page will be available to be reused
+     * @param pageId page to reclaim
+     */
+    void reclaimPage(const PageID& pageId);
 };
 
 class FileManagerNotRegisteredException : public std::runtime_error {

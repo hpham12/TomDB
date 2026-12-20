@@ -81,7 +81,7 @@ public:
     void extend(const std::string& fileManagerId) const;
     // Extend the file through maxPageId (inclusive).
     void extend(const std::string& fileManagerId, size_t maxPageId) const;
-    void removePage(PageID pageId);
+    void removePage(const PageID& pageId);
     void flushAllPages();
 };
 

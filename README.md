@@ -26,6 +26,7 @@ UPDATE demo_users SET {"name": "Tom", "age": 31} WHERE id = 1
 SELECT name, age FROM demo_users WHERE id = 1
 DELETE FROM demo_users WHERE id = 1
 SELECT name, age FROM demo_users WHERE id = 1
+DROP COLLECTION demo_users
 EOF
 ```
 

@@ -85,3 +85,10 @@ PageID StorageManager::getActivePageId(const std::string &fileManagerId) {
 
      return PageID{.fileManagerId=fileManagerId, .fileManagerPageId=fileManagers[fileManagerId]->getActivePageId()};
 }
+
+void StorageManager::reclaimPage(const PageID& pageId) {
+     if (!fileManagers.contains(pageId.fileManagerId)) {
+          throw FileManagerNotRegisteredException();
+     }
+     fileManagers[pageId.fileManagerId]->reclaimPage(pageId.fileManagerPageId);
+}

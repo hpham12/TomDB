@@ -149,6 +149,7 @@ add_executable(tomdb_tests
         test/metadata_test.cpp
         test/query/operators_test.cpp
         test/index/index_header_test.cpp
+        test/storage/file_manager_metadata_test.cpp
 )
 
 target_link_libraries(tomdb_tests
