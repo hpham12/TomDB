@@ -5,17 +5,48 @@
 #ifndef TOMDB_FILE_MANAGER_H
 #define TOMDB_FILE_MANAGER_H
 
+#include <array>
 #include <fstream>
 #include <filesystem>
+#include <unordered_set>
 
 #include "../records/page.h"
+
+struct FileManagerMetadata {
+    constexpr static size_t SIZE = PAGE_SIZE;
+    using MetadataBytes = std::array<char, SIZE>;
+    std::fstream filestream;
+
+    std::unordered_set<size_t> availablePageIDs;
+    FileManagerMetadata(const std::filesystem::path &filePath);
+
+    MetadataBytes serialize();
+
+    // This method relies on filestream
+    void parse();
+
+    void flush() {
+        filestream.seekp(0, std::ios::beg);
+        filestream.write(serialize().data(), SIZE);
+        filestream.flush();
+    }
+};
 
 class FileManager {
     size_t numPages = 0;
     std::fstream filestream;
     std::mutex mutex;
 
+    std::unique_ptr<FileManagerMetadata> metadata;
+
 public:
+    // TODO: Need mechanism to serialize/deserialize metadata file
+
+    // TODO: check bound, then add to availablePageIDs, then persist this change
+    void reclaimPage(size_t pageId);
+
+    // TODO: As part of constructor, create metadata file if not exist
+    // TODO: If metadata file exist, parse it to populate availablePageIds
     FileManager(const std::filesystem::path &filePath);
 
     ~FileManager() {
@@ -53,6 +84,7 @@ public:
     /**
      * Get an available pageId
      */
+    // TODO: Look at availablePageIds instead. Fallback to current logic if no available page in set
     size_t getAvailablePageId();
 
     // Return the last allocated page without extending the file.

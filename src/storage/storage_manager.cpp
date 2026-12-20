@@ -85,3 +85,7 @@ PageID StorageManager::getActivePageId(const std::string &fileManagerId) {
 
      return PageID{.fileManagerId=fileManagerId, .fileManagerPageId=fileManagers[fileManagerId]->getActivePageId()};
 }
+
+void StorageManager::reclaimPage(PageID pageId) {
+     // TODO: implement
+}

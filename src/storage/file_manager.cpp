@@ -9,6 +9,9 @@
 //
 // Created by Hieu Pham on 8/30/26.
 //
+void serializeInt(const size_t num, std::array<char, FileManagerMetadata::SIZE> &bytes, int startIndex);
+uint64_t deserializeInt(std::fstream &filestream);
+
 FileManager::FileManager(const std::filesystem::path &filePath) {
     try {
         // 1. Extract the directory portion and create it if missing
@@ -16,8 +19,12 @@ FileManager::FileManager(const std::filesystem::path &filePath) {
             std::filesystem::create_directories(filePath.parent_path());
         }
 
+        std::string baseFileName = filePath.stem().string();
+        std::string metadataFilePath = filePath.parent_path().concat(baseFileName + ".metadata");
+
         if (!std::filesystem::exists(filePath)) {
-            std::ofstream create(filePath);
+            std::ofstream contentFile(filePath);
+            std::ofstream metadataFile(metadataFilePath);
         }
         filestream.open(filePath, std::fstream::in | std::fstream::out);
 
@@ -25,6 +32,7 @@ FileManager::FileManager(const std::filesystem::path &filePath) {
             std::cerr << "Could not open file " << filePath << '\n';
             exit(1);
         }
+        metadata = std::make_unique<FileManagerMetadata>(metadataFilePath);
     } catch (const std::filesystem::filesystem_error &e) {
         std::cerr << "Filesystem error: " << e.what() << '\n';
         exit(1);
@@ -113,24 +121,9 @@ void FileManager::extend() {
     numPages++;
 }
 
-// TODO: Implement more robust mechanism
 size_t FileManager::getAvailablePageId() {
     std::lock_guard lock(mutex);
-    if (numPages == std::numeric_limits<size_t>::max()) {
-        std::cerr << "The number of pages exceeded the DB capacity" << '\n';
-        exit(1);
-    }
-    auto availablePage = numPages;
-
-    // perform the extension without calling extend() to avoid deadlock
-    size_t pageOffset = numPages * PAGE_SIZE;
-    Page newPage;
-    filestream.seekp(pageOffset, std::ios::beg);
-    filestream.write(newPage.pageData.get(), PAGE_SIZE);
-    filestream.flush();
-    numPages++;
-
-    return availablePage;
+    return *metadata->availablePageIDs.begin();
 }
 
 size_t FileManager::getActivePageId() {
@@ -144,4 +137,100 @@ size_t FileManager::getActivePageId() {
 size_t FileManager::getNumPages() {
     std::lock_guard lock(mutex);
     return numPages;
+}
+
+void FileManager::reclaimPage(size_t pageId) {
+    std::lock_guard lock(mutex);
+    if (pageId >= numPages) {
+        throw std::out_of_range("Requested page not exist");
+    }
+
+    metadata->availablePageIDs.insert(pageId);
+}
+
+void FileManagerMetadata::parse() {
+    filestream.seekg(0, std::ios::end);
+    auto fileSize = filestream.tellg();
+
+    if (fileSize == std::streampos(-1)) {
+        std::cerr << "Cannot determine file size" << '\n';
+        exit(0);
+    }
+
+    if (fileSize == 0) {
+        return;
+    }
+    filestream.seekg(0, std::ios::beg);
+
+    // get count
+    uint64_t count = deserializeInt(filestream);
+
+    availablePageIDs.clear();
+    for (uint64_t i = 0; i < count; i++) {
+        size_t pageId = deserializeInt(filestream);
+        availablePageIDs.insert(pageId);
+    }
+}
+
+FileManagerMetadata::MetadataBytes FileManagerMetadata::serialize() {
+    MetadataBytes bytes;
+
+    size_t count = availablePageIDs.size();
+    serializeInt(count, bytes, 0);
+
+    // write availablePageIds
+    int currentIndex = 8;
+    for (auto i = availablePageIDs.begin(); i != availablePageIDs.end(); i++) {
+        size_t pageId = *i;
+        serializeInt(pageId, bytes, currentIndex);
+        currentIndex += 8;
+    }
+
+    return bytes;
+}
+
+FileManagerMetadata::FileManagerMetadata(const std::filesystem::path& filePath) {
+    try {
+        // 1. Extract the directory portion and create it if missing
+        if (filePath.has_parent_path()) {
+            std::filesystem::create_directories(filePath.parent_path());
+        }
+
+        if (!std::filesystem::exists(filePath)) {
+            std::ofstream create(filePath);
+        }
+        filestream.open(filePath, std::fstream::in | std::fstream::out);
+
+        if (!filestream.is_open()) {
+            std::cerr << "Could not open file " << filePath << '\n';
+            exit(1);
+        }
+    } catch (const std::filesystem::filesystem_error &e) {
+        std::cerr << "Filesystem error: " << e.what() << '\n';
+        exit(1);
+    }
+
+    parse();
+}
+
+void serializeInt(const size_t num, std::array<char, FileManagerMetadata::SIZE> &bytes, int startIndex) {
+    int index = startIndex;
+    for (int i = 0; i < 8; i++) {
+        bytes[index] = static_cast<char>(num >> (8 * i));
+        index++;
+    }
+}
+
+uint64_t deserializeInt(std::fstream &filestream) {
+    std::array<char, 8> bytes;
+    filestream.read(bytes.data(), bytes.size());
+
+    uint64_t result;
+    char* ptr = reinterpret_cast<char*>(&result);
+
+    for (int i = 0; i < 8; i++) {
+        ptr[i] = bytes[i];
+    }
+
+    return result;
 }
